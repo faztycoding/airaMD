@@ -41,6 +41,16 @@ class VersionConflictException extends RepositoryException {
       : super('version_conflict', cause);
 }
 
+/// The signed-in staff member's role is not allowed to perform this write.
+///
+/// Raised when a server-side role gate rejects the call (e.g. only OWNER or
+/// DOCTOR may sell a course). Distinct from [MissingContextException]: the
+/// session is valid, the permission simply is not there — so the UI should
+/// explain the restriction instead of sending the user back to login.
+class ForbiddenException extends RepositoryException {
+  const ForbiddenException(super.message, [super.cause]);
+}
+
 /// Unknown / unmapped backend error. Wraps the original error so callers can
 /// still inspect / log it but cannot match on string content.
 class UnknownRepositoryException extends RepositoryException {

@@ -206,6 +206,73 @@ void main() {
       expect(json['clinic_id'], 'c-001');
       expect(json['role'], 'DOCTOR');
     });
+
+    // ─── Invitation flow (migration 030) ───────────────────
+
+    test('fromJson should parse invited_email', () {
+      final staff = Staff.fromJson({
+        'id': 's-002',
+        'clinic_id': 'c-001',
+        'user_id': null,
+        'full_name': 'หมอโบว์',
+        'role': 'DOCTOR',
+        'is_active': true,
+        'invited_email': 'bow@clinic.test',
+      });
+
+      expect(staff.invitedEmail, 'bow@clinic.test');
+      expect(staff.userId, isNull);
+    });
+
+    test('isPendingInvitation is true only while unlinked with an email', () {
+      const invited = Staff(
+        id: 's-002',
+        clinicId: 'c-001',
+        fullName: 'หมอโบว์',
+        invitedEmail: 'bow@clinic.test',
+      );
+      expect(invited.isPendingInvitation, isTrue);
+
+      // Claimed: auth account linked.
+      expect(
+        invited.copyWith(userId: 'auth-002').isPendingInvitation,
+        isFalse,
+      );
+
+      // Added manually without an invitation email.
+      const manual = Staff(
+        id: 's-003',
+        clinicId: 'c-001',
+        fullName: 'ไม่มีอีเมล',
+      );
+      expect(manual.isPendingInvitation, isFalse);
+    });
+
+    test('toInsertJson omits invited_email when null', () {
+      const staff = Staff(
+        id: 's-003',
+        clinicId: 'c-001',
+        fullName: 'Dr. Test',
+      );
+      expect(staff.toInsertJson().containsKey('invited_email'), isFalse);
+    });
+
+    test('toUpdateJson always sends invited_email so it round-trips', () {
+      // The column must be present on UPDATE, otherwise an owner could never
+      // clear a stale invitation. It is sent even when null.
+      const staff = Staff(
+        id: 's-002',
+        clinicId: 'c-001',
+        fullName: 'หมอโบว์',
+        invitedEmail: 'bow@clinic.test',
+      );
+
+      expect(staff.toUpdateJson()['invited_email'], 'bow@clinic.test');
+      expect(
+        staff.toInsertJson()['invited_email'],
+        'bow@clinic.test',
+      );
+    });
   });
 
   // ─── TreatmentRecord Model ───────────────────────────────

@@ -10,6 +10,24 @@ class BaseRepository {
 
   SupabaseClient get client => _client;
 
+  /// Heuristic for "this exception means the device is offline / the host is
+  /// unreachable" vs. "this is a real server or validation error".
+  ///
+  /// Kept as a string match because supabase-flutter wraps the underlying
+  /// SocketException / TimeoutException at different layers per platform, so
+  /// there is no single exception type to catch. Repositories use it to decide
+  /// whether a failed atomic RPC should be queued for offline replay.
+  static bool looksLikeNetworkError(Object e) {
+    final s = e.toString().toLowerCase();
+    return s.contains('socketexception') ||
+        s.contains('failed host lookup') ||
+        s.contains('connection refused') ||
+        s.contains('connection closed') ||
+        s.contains('connection reset') ||
+        s.contains('timeout') ||
+        s.contains('network is unreachable');
+  }
+
   // ─── READ ────────────────────────────────────────────────────
 
   /// Fetch all rows for a clinic with optional ordering and pagination.

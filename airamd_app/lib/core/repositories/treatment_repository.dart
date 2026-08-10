@@ -88,7 +88,7 @@ class TreatmentRepository extends BaseRepository {
       // ops as `client.rpc(table, params: payload)` so the deferred save is
       // still atomic. We rethrow afterwards so callers can show "saved
       // offline, will sync" UX instead of swallowing the failure.
-      if (_looksLikeNetworkError(e)) {
+      if (BaseRepository.looksLikeNetworkError(e)) {
         await OfflineSyncService.enqueueRpc(
           functionName: 'record_treatment_atomic',
           params: params,
@@ -96,21 +96,6 @@ class TreatmentRepository extends BaseRepository {
       }
       rethrow;
     }
-  }
-
-  /// Heuristic for "this exception means the device is offline / the host
-  /// is unreachable" vs. "this is a real server / validation error". We
-  /// keep it as a string match because supabase-flutter wraps the
-  /// underlying SocketException / TimeoutException in different layers
-  /// across platforms.
-  static bool _looksLikeNetworkError(Object e) {
-    final s = e.toString().toLowerCase();
-    return s.contains('socketexception') ||
-        s.contains('failed host lookup') ||
-        s.contains('connection refused') ||
-        s.contains('connection closed') ||
-        s.contains('timeout') ||
-        s.contains('network is unreachable');
   }
 
   Future<TreatmentRecord> updateRecord(TreatmentRecord record) async {

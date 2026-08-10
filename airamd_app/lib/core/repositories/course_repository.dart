@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/models.dart';
+import '../services/offline_sync_service.dart';
 import 'base_repository.dart';
 import 'repository_exceptions.dart';
 
@@ -23,6 +24,66 @@ class CourseRepository extends BaseRepository {
   Future<Course> create(Course course) async {
     final data = await insert(course.toInsertJson());
     return Course.fromJson(data);
+  }
+
+  /// Sell a course: create the course row and, optionally, its outstanding
+  /// charge **in a single Postgres transaction**.
+  ///
+  /// Backed by the `sell_course_atomic` RPC (migration 031). Replaces the old
+  /// two-call sequence (`courses.insert` then `financial_records.insert`),
+  /// where a failure on the second call left a course the clinic delivers but
+  /// never bills — silent revenue loss.
+  ///
+  /// Pass [charge] as null to record a course without billing it.
+  ///
+  /// The RPC is idempotent on `course.id`, so when the device is offline the
+  /// call is queued and replayed later without ever duplicating the sale.
+  /// Network failures are rethrown after queuing so the caller can show
+  /// "saved offline, will sync" instead of pretending it succeeded.
+  ///
+  /// Throws [ForbiddenException] when the signed-in staff member is neither
+  /// OWNER nor DOCTOR, and [InvalidQuantityException] when the charge amount
+  /// is not positive.
+  Future<Course> sellCourseAtomic({
+    required Course course,
+    FinancialRecord? charge,
+  }) async {
+    final params = <String, dynamic>{
+      'p_course': {
+        ...course.toInsertJson(),
+        if (course.id.isNotEmpty) 'id': course.id,
+      },
+      'p_charge': charge == null
+          ? null
+          : {
+              ...charge.toInsertJson(),
+              if (charge.id.isNotEmpty) 'id': charge.id,
+            },
+    };
+
+    try {
+      final result = await client.rpc('sell_course_atomic', params: params);
+      if (result == null) {
+        throw const UnknownRepositoryException('sell_course_atomic returned no row');
+      }
+      return Course.fromJson(Map<String, dynamic>.from(result as Map));
+    } on PostgrestException catch (e) {
+      if (e.message.contains('forbidden')) {
+        throw ForbiddenException(e.message, e);
+      }
+      if (e.message.contains('charge_amount_must_be_positive')) {
+        throw InvalidQuantityException(e);
+      }
+      throw UnknownRepositoryException(e.message, e);
+    } on Exception catch (e) {
+      if (BaseRepository.looksLikeNetworkError(e)) {
+        await OfflineSyncService.enqueueRpc(
+          functionName: 'sell_course_atomic',
+          params: params,
+        );
+      }
+      rethrow;
+    }
   }
 
   Future<Course> updateCourse(Course course) async {

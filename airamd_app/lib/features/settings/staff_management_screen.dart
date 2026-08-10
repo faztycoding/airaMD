@@ -95,6 +95,7 @@ class StaffManagementScreen extends ConsumerWidget {
     final nickCtrl = TextEditingController(text: existing?.nickname ?? '');
     final salaryCtrl = TextEditingController(text: existing?.baseSalary?.toStringAsFixed(0) ?? '');
     final licenseCtrl = TextEditingController(text: existing?.licenseNumber ?? '');
+    final emailCtrl = TextEditingController(text: existing?.invitedEmail ?? '');
     final roleNotifier = ValueNotifier<StaffRole>(existing?.role ?? StaffRole.receptionist);
     final activeNotifier = ValueNotifier<bool>(existing?.isActive ?? true);
     final isEdit = existing != null;
@@ -170,6 +171,31 @@ class StaffManagementScreen extends ConsumerWidget {
                             child: Text(_roleLabel(r, context.l10n), style: airaFieldTextStyle),
                           )).toList(),
                           onChanged: (v) { if (v != null) roleNotifier.value = v; },
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      // Invitation email. The person signs up with exactly
+                      // this address; `claim_staff_invitation()` then links
+                      // their auth account to this row with the role chosen
+                      // above. Without it the row can never log in.
+                      TextField(
+                        controller: emailCtrl,
+                        style: airaFieldTextStyle,
+                        keyboardType: TextInputType.emailAddress,
+                        autocorrect: false,
+                        enabled: existing?.userId == null,
+                        decoration: airaFieldDecoration(
+                          label: context.l10n.isThai
+                              ? 'อีเมลสำหรับเข้าสู่ระบบ'
+                              : 'Login email',
+                          hint: existing?.userId != null
+                              ? (context.l10n.isThai
+                                  ? 'เชื่อมบัญชีแล้ว'
+                                  : 'Account already linked')
+                              : (context.l10n.isThai
+                                  ? 'ผู้ใช้ต้องสมัครด้วยอีเมลนี้'
+                                  : 'The person must sign up with this email'),
+                          prefixIcon: Icons.alternate_email_rounded,
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -252,6 +278,19 @@ class StaffManagementScreen extends ConsumerWidget {
                           );
                           return;
                         }
+                        final invitedEmail =
+                            emailCtrl.text.trim().toLowerCase();
+                        if (invitedEmail.isNotEmpty &&
+                            !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                                .hasMatch(invitedEmail)) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(context.l10n.invalidEmail),
+                              backgroundColor: AiraColors.terra,
+                            ),
+                          );
+                          return;
+                        }
                         final clinicId = ref.read(currentClinicIdProvider);
                         if (clinicId == null) {
                           if (context.mounted) {
@@ -280,6 +319,8 @@ class StaffManagementScreen extends ConsumerWidget {
                           licenseNumber: licenseCtrl.text.trim().isEmpty
                               ? null
                               : licenseCtrl.text.trim(),
+                          invitedEmail:
+                              invitedEmail.isEmpty ? null : invitedEmail,
                         );
 
                         try {

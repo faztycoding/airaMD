@@ -59,6 +59,8 @@ void main() {
             return const InvalidQuantityException();
           case 3:
             return const VersionConflictException();
+          case 4:
+            return const ForbiddenException('forbidden: requires OWNER');
           default:
             return const NotFoundException('patient');
         }
@@ -73,6 +75,7 @@ void main() {
           InvalidQuantityException() => 'qty',
           VersionConflictException() => 'version',
           NotFoundException() => 'missing',
+          ForbiddenException() => 'forbidden',
           UnknownRepositoryException() => 'unknown',
           MissingContextException() => 'context',
           RenderFailureException() => 'render',
@@ -83,6 +86,7 @@ void main() {
       expect(tagFor(pickError(1)), 'stock');
       expect(tagFor(pickError(2)), 'qty');
       expect(tagFor(pickError(3)), 'version');
+      expect(tagFor(pickError(4)), 'forbidden');
       expect(tagFor(pickError(99)), 'missing');
     });
   });

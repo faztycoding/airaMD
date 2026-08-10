@@ -14,8 +14,18 @@ class Staff {
   /// Medical license number (เลข ว.) — stored as nullable text so
   /// non-clinical staff (e.g. receptionists) need not provide one.
   final String? licenseNumber;
+
+  /// Email the OWNER invited for this row. The invitee signs up with this
+  /// address and `claim_staff_invitation()` (migration 030) links their
+  /// auth user into [userId]. Null once the person was added manually
+  /// without an invitation.
+  final String? invitedEmail;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+
+  /// True while the row is a pending invitation — created by the OWNER but
+  /// not yet linked to an auth account, so the person cannot log in yet.
+  bool get isPendingInvitation => userId == null && invitedEmail != null;
 
   const Staff({
     required this.id,
@@ -29,6 +39,7 @@ class Staff {
     this.pinHash,
     this.avatarUrl,
     this.licenseNumber,
+    this.invitedEmail,
     this.createdAt,
     this.updatedAt,
   });
@@ -45,6 +56,7 @@ class Staff {
         pinHash: json['pin_hash'] as String?,
         avatarUrl: json['avatar_url'] as String?,
         licenseNumber: json['license_number'] as String?,
+        invitedEmail: json['invited_email'] as String?,
         createdAt: json['created_at'] != null
             ? DateTime.tryParse(json['created_at'].toString())
             : null,
@@ -64,6 +76,7 @@ class Staff {
         if (pinHash != null) 'pin_hash': pinHash,
         if (avatarUrl != null) 'avatar_url': avatarUrl,
         if (licenseNumber != null) 'license_number': licenseNumber,
+        if (invitedEmail != null) 'invited_email': invitedEmail,
       };
 
   Map<String, dynamic> toUpdateJson() => {
@@ -75,6 +88,7 @@ class Staff {
         'pin_hash': pinHash,
         'avatar_url': avatarUrl,
         'license_number': licenseNumber,
+        'invited_email': invitedEmail,
       };
 
   Staff copyWith({
@@ -89,6 +103,7 @@ class Staff {
     String? pinHash,
     String? avatarUrl,
     String? licenseNumber,
+    String? invitedEmail,
   }) =>
       Staff(
         id: id ?? this.id,
@@ -102,6 +117,7 @@ class Staff {
         pinHash: pinHash ?? this.pinHash,
         avatarUrl: avatarUrl ?? this.avatarUrl,
         licenseNumber: licenseNumber ?? this.licenseNumber,
+        invitedEmail: invitedEmail ?? this.invitedEmail,
         createdAt: createdAt,
         updatedAt: updatedAt,
       );

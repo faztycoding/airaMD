@@ -7,6 +7,8 @@ import 'package:uuid/uuid.dart';
 import '../../config/theme.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
+import '../../core/repositories/base_repository.dart';
+import '../../core/repositories/repository_exceptions.dart';
 import '../../core/widgets/aira_tap_effect.dart';
 import '../../core/widgets/aira_premium_form.dart';
 import '../../core/localization/app_localizations.dart';
@@ -170,38 +172,39 @@ class _CourseFormScreenState extends ConsumerState<CourseFormScreen> {
     );
 
     try {
-      bool chargeFailed = false;
       final repo = ref.read(courseRepoProvider);
       if (widget.isEdit) {
         await repo.updateCourse(course);
         ref.invalidate(courseByIdProvider(widget.courseId!));
       } else {
-        await repo.create(course);
-        // Optional: auto-create outstanding charge so the receptionist
-        // doesn't have to open the Financial screen separately.
-        if (_autoCreateCharge && finalPrice != null && finalPrice > 0) {
-          try {
-            final finRepo = ref.read(financialRepoProvider);
-            await finRepo.create(FinancialRecord(
-              id: const Uuid().v4(),
-              clinicId: clinicId,
-              patientId: _selectedPatientId!,
-              courseId: courseId,
-              type: FinancialType.charge,
-              amount: finalPrice,
-              description:
-                  'ค่าคอร์ส: ${_nameCtrl.text.trim()}${discountTag.isNotEmpty ? ' • $discountTag' : ''}',
-              isOutstanding: true,
-            ));
-            ref.invalidate(financialListProvider);
-            ref.invalidate(outstandingRecordsProvider);
-            ref.invalidate(financialsByPatientProvider(_selectedPatientId!));
-          } catch (_) {
-            // Don't block course creation if the charge insert fails, but
-            // surface a warning so staff know to add the bill manually
-            // instead of silently losing the receivable.
-            chargeFailed = true;
-          }
+        // Course + outstanding charge go through `sell_course_atomic`
+        // (migration 031) so they share one transaction. The previous
+        // two-call flow could commit the course and then fail to bill it,
+        // leaving a delivered-but-unbilled course that nobody reconciles.
+        final billable =
+            _autoCreateCharge && finalPrice != null && finalPrice > 0;
+
+        await repo.sellCourseAtomic(
+          course: course,
+          charge: !billable
+              ? null
+              : FinancialRecord(
+                  id: const Uuid().v4(),
+                  clinicId: clinicId,
+                  patientId: _selectedPatientId!,
+                  courseId: courseId,
+                  type: FinancialType.charge,
+                  amount: finalPrice,
+                  description:
+                      'ค่าคอร์ส: ${_nameCtrl.text.trim()}${discountTag.isNotEmpty ? ' • $discountTag' : ''}',
+                  isOutstanding: true,
+                ),
+        );
+
+        if (billable) {
+          ref.invalidate(financialListProvider);
+          ref.invalidate(outstandingRecordsProvider);
+          ref.invalidate(financialsByPatientProvider(_selectedPatientId!));
         }
       }
       ref.invalidate(courseListProvider);
@@ -209,25 +212,59 @@ class _CourseFormScreenState extends ConsumerState<CourseFormScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          chargeFailed
-              ? const SnackBar(
-                  content: Text(
-                      'บันทึกคอร์สแล้ว แต่ออกบิลไม่สำเร็จ — กรุณากดปุ่ม "ออกบิล" ในแท็บค่าใช้จ่าย'),
-                  backgroundColor: AiraColors.gold,
-                )
-              : SnackBar(
-                  content: Text(widget.isEdit
-                      ? context.l10n.courseEditSuccess
-                      : context.l10n.courseSaveSuccess),
-                  backgroundColor: AiraColors.sage,
-                ),
+          SnackBar(
+            content: Text(widget.isEdit
+                ? context.l10n.courseEditSuccess
+                : context.l10n.courseSaveSuccess),
+            backgroundColor: AiraColors.sage,
+          ),
         );
         context.pop();
       }
-    } catch (e) {
+    } on ForbiddenException {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.saveFailed('$e')), backgroundColor: AiraColors.terra));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.l10n.isThai
+                ? 'บัญชีนี้ไม่มีสิทธิ์ขายคอร์ส — ต้องใช้บัญชีหมอหรือเจ้าของระบบ'
+                : 'This account cannot sell courses — use a doctor or owner account.'),
+            backgroundColor: AiraColors.terra,
+          ),
+        );
       }
+    } on InvalidQuantityException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.l10n.isThai
+                ? 'ราคาคอร์สต้องมากกว่า 0'
+                : 'Course price must be greater than 0'),
+            backgroundColor: AiraColors.terra,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      // Offline: sellCourseAtomic already queued the RPC for replay, so tell
+      // the user the sale is safe rather than showing a raw socket error.
+      if (BaseRepository.looksLikeNetworkError(e)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.l10n.isThai
+                ? 'ออฟไลน์ — บันทึกคอร์สและบิลไว้แล้ว จะซิงค์ให้อัตโนมัติเมื่อกลับมาออนไลน์'
+                : 'Offline — course and bill saved, will sync automatically.'),
+            backgroundColor: AiraColors.gold,
+          ),
+        );
+        context.pop();
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.saveFailed('$e')),
+          backgroundColor: AiraColors.terra,
+        ),
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -775,7 +812,9 @@ class _CourseFormScreenState extends ConsumerState<CourseFormScreen> {
                       borderRadius: BorderRadius.circular(12),
                       border: selected ? Border.all(color: AiraColors.woodMid.withValues(alpha: 0.3)) : null,
                     ),
-                    child: ListTile(
+                    child: Material(
+                      color: Colors.transparent,
+                      child: ListTile(
                       dense: true,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       leading: CircleAvatar(
@@ -787,6 +826,7 @@ class _CourseFormScreenState extends ConsumerState<CourseFormScreen> {
                       subtitle: Text(p.hn ?? p.phone ?? '', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AiraColors.muted)),
                       trailing: selected ? const Icon(Icons.check_circle, color: AiraColors.sage, size: 18) : null,
                       onTap: () => setState(() => _selectedPatientId = p.id),
+                      ),
                     ),
                   );
                 },

@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../../config/theme.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
+import '../../core/repositories/base_repository.dart';
 import '../../core/repositories/repository_exceptions.dart';
 import '../../core/services/safety_check_service.dart';
 import '../../core/services/audit_service.dart';
@@ -657,32 +658,37 @@ class _TreatmentFormScreenState extends ConsumerState<TreatmentFormScreen> {
               _svcDiscountPct > 0 ? 'ส่วนลด $_svcDiscountPct%' : '';
           try {
             final courseId = const Uuid().v4();
-            await ref.read(courseRepoProvider).create(Course(
-                  id: courseId,
-                  clinicId: clinicId,
-                  patientId: widget.patientId,
-                  name: record.treatmentName,
-                  price: finalPrice,
-                  sessionsBought: bought,
-                  sessionsBonus: bonus,
-                  treatmentCategory: _category.dbValue.toLowerCase(),
-                  responsibleDoctorId:
-                      (_selectedDoctorId != null && _selectedDoctorId!.isNotEmpty)
-                          ? _selectedDoctorId
-                          : null,
-                  notes: discountTag.isEmpty ? null : discountTag,
-                ));
-            await ref.read(financialRepoProvider).create(FinancialRecord(
-                  id: const Uuid().v4(),
-                  clinicId: clinicId,
-                  patientId: widget.patientId,
-                  courseId: courseId,
-                  type: FinancialType.charge,
-                  amount: finalPrice,
-                  description:
-                      'ค่าบริการ: ${record.treatmentName}${discountTag.isNotEmpty ? ' • $discountTag' : ''}',
-                  isOutstanding: true,
-                ));
+            // One transaction for the course + its charge (migration 031).
+            // Selling them as two separate calls could bill nothing while the
+            // course still existed, which is unrecoverable revenue loss.
+            await ref.read(courseRepoProvider).sellCourseAtomic(
+                  course: Course(
+                    id: courseId,
+                    clinicId: clinicId,
+                    patientId: widget.patientId,
+                    name: record.treatmentName,
+                    price: finalPrice,
+                    sessionsBought: bought,
+                    sessionsBonus: bonus,
+                    treatmentCategory: _category.dbValue.toLowerCase(),
+                    responsibleDoctorId: (_selectedDoctorId != null &&
+                            _selectedDoctorId!.isNotEmpty)
+                        ? _selectedDoctorId
+                        : null,
+                    notes: discountTag.isEmpty ? null : discountTag,
+                  ),
+                  charge: FinancialRecord(
+                    id: const Uuid().v4(),
+                    clinicId: clinicId,
+                    patientId: widget.patientId,
+                    courseId: courseId,
+                    type: FinancialType.charge,
+                    amount: finalPrice,
+                    description:
+                        'ค่าบริการ: ${record.treatmentName}${discountTag.isNotEmpty ? ' • $discountTag' : ''}',
+                    isOutstanding: true,
+                  ),
+                );
             serviceSold = true;
             ref.invalidate(courseListProvider);
             ref.invalidate(coursesByPatientProvider(widget.patientId));
@@ -690,12 +696,26 @@ class _TreatmentFormScreenState extends ConsumerState<TreatmentFormScreen> {
             ref.invalidate(outstandingRecordsProvider);
             ref.invalidate(financialsByPatientProvider(widget.patientId));
           } catch (e) {
+            // The clinical record is already committed and must not be rolled
+            // back, so the sale failure is reported instead of thrown. It is
+            // now all-or-nothing: either both course and charge exist, or
+            // neither does — so the warning is always actionable.
             if (mounted) {
+              final offline = BaseRepository.looksLikeNetworkError(e);
+              final forbidden = e is ForbiddenException;
               AiraFeedback.warning(
                 context,
-                context.l10n.isThai
-                    ? 'บันทึกการรักษาสำเร็จ แต่สร้างรายการบริการ/ค่าใช้จ่ายไม่สำเร็จ: $e'
-                    : 'Treatment saved, but creating the service/charge failed: $e',
+                offline
+                    ? (context.l10n.isThai
+                        ? 'บันทึกการรักษาแล้ว — รายการขายอยู่ในคิว จะซิงค์เมื่อกลับมาออนไลน์'
+                        : 'Treatment saved — the sale is queued and will sync when back online.')
+                    : forbidden
+                        ? (context.l10n.isThai
+                            ? 'บันทึกการรักษาแล้ว แต่บัญชีนี้ไม่มีสิทธิ์ขายคอร์ส/ออกบิล'
+                            : 'Treatment saved, but this account cannot sell courses or issue bills.')
+                        : (context.l10n.isThai
+                            ? 'บันทึกการรักษาสำเร็จ แต่ยังไม่ได้สร้างรายการขายและบิล (ไม่มีบิลค้างครึ่งใบ): $e'
+                            : 'Treatment saved, but no sale or bill was created (no half-written bill): $e'),
               );
             }
           }
