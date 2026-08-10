@@ -38,6 +38,11 @@ DEFAULT_FILES = [
     SUPA / "migrations" / "030_membership_hardening.sql",
     SUPA / "migrations" / "031_atomic_course_sale.sql",
     SUPA / "migrations" / "032_storage_helper_hardening.sql",
+    # 033 repairs the live policy state: `staff`, `financial_records` and
+    # `treatment_records` were still on migration 004's permissive FOR ALL
+    # policy, which ORs with — and therefore cancels — every role gate.
+    # It must run after 030, which installs the two staff UPDATE policies.
+    SUPA / "migrations" / "033_rls_state_repair.sql",
 ]
 VERIFY_FILE = SUPA / "verify_030.sql"
 
@@ -65,6 +70,9 @@ def run_sql(ref: str, token: str, sql: str):
         headers={
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json",
+            # The Management API sits behind a WAF that 403s urllib's default
+            # "Python-urllib/x.y" agent. Verified against the live project.
+            "User-Agent": "airamd-migrate/1.0",
         },
         method="POST",
     )

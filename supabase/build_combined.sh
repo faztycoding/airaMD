@@ -15,7 +15,8 @@ cd "$(dirname "$0")"
   echo
   for f in migrations/030_membership_hardening.sql \
            migrations/031_atomic_course_sale.sql \
-           migrations/032_storage_helper_hardening.sql; do
+           migrations/032_storage_helper_hardening.sql \
+           migrations/033_rls_state_repair.sql; do
     echo
     echo "-- ############################################################"
     echo "-- ## $f"
