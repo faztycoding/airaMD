@@ -174,10 +174,17 @@ class StaffManagementScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      // Invitation email. The person signs up with exactly
-                      // this address; `claim_staff_invitation()` then links
-                      // their auth account to this row with the role chosen
-                      // above. Without it the row can never log in.
+                      // Invitation email.
+                      //
+                      // Public sign-up is DISABLED on this project, so the
+                      // owner creates the account in the Supabase dashboard
+                      // (Authentication > Users > Add user) using exactly
+                      // this address. On that person's first login
+                      // `claim_staff_invitation()` links their auth user to
+                      // this row and grants the role chosen above.
+                      //
+                      // Without an email here the row is just a name in a
+                      // list — it can never log in.
                       TextField(
                         controller: emailCtrl,
                         style: airaFieldTextStyle,
@@ -193,11 +200,26 @@ class StaffManagementScreen extends ConsumerWidget {
                                   ? 'เชื่อมบัญชีแล้ว'
                                   : 'Account already linked')
                               : (context.l10n.isThai
-                                  ? 'ผู้ใช้ต้องสมัครด้วยอีเมลนี้'
-                                  : 'The person must sign up with this email'),
+                                  ? 'สร้างบัญชีอีเมลนี้ใน Supabase ก่อน'
+                                  : 'Create this account in Supabase first'),
                           prefixIcon: Icons.alternate_email_rounded,
                         ),
                       ),
+                      if (existing?.userId == null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          context.l10n.isThai
+                              ? 'ขั้นตอน: สร้างบัญชีอีเมลนี้ใน Supabase → Authentication → '
+                                  'Users → Add user แล้วให้พนักงานล็อกอิน ระบบจะผูกสิทธิ์ให้เอง'
+                              : 'Steps: create this email in Supabase > Authentication > '
+                                  'Users > Add user, then have them log in — the role links itself.',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            color: AiraColors.muted,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 14),
                       // License number (เลข ว.) — only meaningful for
                       // doctors / owners but the field is always available
