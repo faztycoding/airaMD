@@ -1,0 +1,734 @@
+{
+  "taken_at": "2026-08-10T22:30:56.645774Z",
+  "project": "pzqjqqaekxmfdlrxbgmk",
+  "tables": {
+    "profiles": {
+      "columns": [
+        {
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": "NO",
+          "column_default": null
+        },
+        {
+          "column_name": "display_name",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": "''::text"
+        },
+        {
+          "column_name": "student_code",
+          "data_type": "text",
+          "is_nullable": "YES",
+          "column_default": null
+        },
+        {
+          "column_name": "role",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": "'student'::text"
+        },
+        {
+          "column_name": "avatar_url",
+          "data_type": "text",
+          "is_nullable": "YES",
+          "column_default": null
+        },
+        {
+          "column_name": "last_active_date",
+          "data_type": "date",
+          "is_nullable": "YES",
+          "column_default": null
+        },
+        {
+          "column_name": "current_streak",
+          "data_type": "integer",
+          "is_nullable": "NO",
+          "column_default": "0"
+        },
+        {
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "NO",
+          "column_default": "now()"
+        },
+        {
+          "column_name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "NO",
+          "column_default": "now()"
+        },
+        {
+          "column_name": "max_devices",
+          "data_type": "integer",
+          "is_nullable": "NO",
+          "column_default": "1"
+        },
+        {
+          "column_name": "expires_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "YES",
+          "column_default": null
+        }
+      ],
+      "rows": [
+        {
+          "id": "93756ab1-2ea4-4bfd-8746-a82304bb683b",
+          "display_name": "airamdclinic@gmail.com",
+          "student_code": null,
+          "role": "student",
+          "avatar_url": null,
+          "last_active_date": null,
+          "current_streak": 0,
+          "created_at": "2026-06-01 08:10:07.629689+00",
+          "updated_at": "2026-06-01 08:10:07.629689+00",
+          "max_devices": 1,
+          "expires_at": null
+        },
+        {
+          "id": "4ebc7ee9-f116-4474-9c3f-ee0567a1544a",
+          "display_name": "e2e.airamd.test@gmail.com",
+          "student_code": null,
+          "role": "student",
+          "avatar_url": null,
+          "last_active_date": null,
+          "current_streak": 0,
+          "created_at": "2026-08-10 17:50:26.824975+00",
+          "updated_at": "2026-08-10 17:50:26.824975+00",
+          "max_devices": 1,
+          "expires_at": null
+        }
+      ],
+      "policies": [
+        {
+          "policyname": "Profiles are viewable by everyone",
+          "cmd": "SELECT",
+          "roles": "{public}",
+          "qual": "true",
+          "with_check": null
+        },
+        {
+          "policyname": "Users can update own profile",
+          "cmd": "UPDATE",
+          "roles": "{public}",
+          "qual": "(auth.uid() = id)",
+          "with_check": null
+        }
+      ],
+      "indexes": [
+        {
+          "indexdef": "CREATE UNIQUE INDEX profiles_pkey ON public.profiles USING btree (id)"
+        },
+        {
+          "indexdef": "CREATE UNIQUE INDEX profiles_student_code_key ON public.profiles USING btree (student_code)"
+        }
+      ],
+      "constraints": [
+        {
+          "conname": "profiles_id_fkey",
+          "def": "FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE"
+        },
+        {
+          "conname": "profiles_pkey",
+          "def": "PRIMARY KEY (id)"
+        },
+        {
+          "conname": "profiles_role_check",
+          "def": "CHECK ((role = ANY (ARRAY['admin'::text, 'student'::text])))"
+        },
+        {
+          "conname": "profiles_student_code_key",
+          "def": "UNIQUE (student_code)"
+        }
+      ]
+    },
+    "active_sessions": {
+      "columns": [
+        {
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": "NO",
+          "column_default": "gen_random_uuid()"
+        },
+        {
+          "column_name": "user_id",
+          "data_type": "uuid",
+          "is_nullable": "NO",
+          "column_default": null
+        },
+        {
+          "column_name": "device_id",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": null
+        },
+        {
+          "column_name": "device_info",
+          "data_type": "jsonb",
+          "is_nullable": "YES",
+          "column_default": "'{}'::jsonb"
+        },
+        {
+          "column_name": "ip_address",
+          "data_type": "text",
+          "is_nullable": "YES",
+          "column_default": null
+        },
+        {
+          "column_name": "last_heartbeat",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "NO",
+          "column_default": "now()"
+        },
+        {
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "NO",
+          "column_default": "now()"
+        }
+      ],
+      "rows": [],
+      "policies": [
+        {
+          "policyname": "Admins full access to sessions",
+          "cmd": "ALL",
+          "roles": "{public}",
+          "qual": "(EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = 'admin'::text))))",
+          "with_check": null
+        },
+        {
+          "policyname": "Users can delete own sessions",
+          "cmd": "DELETE",
+          "roles": "{public}",
+          "qual": "(auth.uid() = user_id)",
+          "with_check": null
+        },
+        {
+          "policyname": "Users can insert own sessions",
+          "cmd": "INSERT",
+          "roles": "{public}",
+          "qual": null,
+          "with_check": "(auth.uid() = user_id)"
+        },
+        {
+          "policyname": "Users can update own sessions",
+          "cmd": "UPDATE",
+          "roles": "{public}",
+          "qual": "(auth.uid() = user_id)",
+          "with_check": null
+        },
+        {
+          "policyname": "Users can view own sessions",
+          "cmd": "SELECT",
+          "roles": "{public}",
+          "qual": "(auth.uid() = user_id)",
+          "with_check": null
+        }
+      ],
+      "indexes": [
+        {
+          "indexdef": "CREATE UNIQUE INDEX active_sessions_pkey ON public.active_sessions USING btree (id)"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_active_sessions_user_id ON public.active_sessions USING btree (user_id)"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_active_sessions_device_id ON public.active_sessions USING btree (device_id)"
+        },
+        {
+          "indexdef": "CREATE UNIQUE INDEX idx_active_sessions_user_device ON public.active_sessions USING btree (user_id, device_id)"
+        }
+      ],
+      "constraints": [
+        {
+          "conname": "active_sessions_pkey",
+          "def": "PRIMARY KEY (id)"
+        },
+        {
+          "conname": "active_sessions_user_id_fkey",
+          "def": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+        }
+      ]
+    },
+    "categories": {
+      "columns": [
+        {
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": "NO",
+          "column_default": "gen_random_uuid()"
+        },
+        {
+          "column_name": "slug",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": null
+        },
+        {
+          "column_name": "name_th",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": null
+        },
+        {
+          "column_name": "name_fr",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": "''::text"
+        },
+        {
+          "column_name": "name_en",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": "''::text"
+        },
+        {
+          "column_name": "icon",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": "'📚'::text"
+        },
+        {
+          "column_name": "color",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": "'#C8A24A'::text"
+        },
+        {
+          "column_name": "sort_order",
+          "data_type": "integer",
+          "is_nullable": "NO",
+          "column_default": "0"
+        },
+        {
+          "column_name": "created_by",
+          "data_type": "uuid",
+          "is_nullable": "YES",
+          "column_default": null
+        },
+        {
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "NO",
+          "column_default": "now()"
+        },
+        {
+          "column_name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "NO",
+          "column_default": "now()"
+        }
+      ],
+      "rows": [],
+      "policies": [
+        {
+          "policyname": "categories_admin_write",
+          "cmd": "ALL",
+          "roles": "{public}",
+          "qual": "(EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = 'admin'::text))))",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = 'admin'::text))))"
+        },
+        {
+          "policyname": "categories_select_all",
+          "cmd": "SELECT",
+          "roles": "{public}",
+          "qual": "true",
+          "with_check": null
+        }
+      ],
+      "indexes": [
+        {
+          "indexdef": "CREATE UNIQUE INDEX categories_pkey ON public.categories USING btree (id)"
+        },
+        {
+          "indexdef": "CREATE UNIQUE INDEX categories_slug_key ON public.categories USING btree (slug)"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_categories_sort_order ON public.categories USING btree (sort_order)"
+        }
+      ],
+      "constraints": [
+        {
+          "conname": "categories_created_by_fkey",
+          "def": "FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL"
+        },
+        {
+          "conname": "categories_pkey",
+          "def": "PRIMARY KEY (id)"
+        },
+        {
+          "conname": "categories_slug_key",
+          "def": "UNIQUE (slug)"
+        }
+      ]
+    },
+    "exam_publications": {
+      "columns": [
+        {
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": "NO",
+          "column_default": "gen_random_uuid()"
+        },
+        {
+          "column_name": "exam_set_id",
+          "data_type": "uuid",
+          "is_nullable": "NO",
+          "column_default": null
+        },
+        {
+          "column_name": "exam_set_name",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": "''::text"
+        },
+        {
+          "column_name": "title",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": null
+        },
+        {
+          "column_name": "description",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": "''::text"
+        },
+        {
+          "column_name": "status",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": "'draft'::text"
+        },
+        {
+          "column_name": "mode",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": "'mock'::text"
+        },
+        {
+          "column_name": "question_ids",
+          "data_type": "ARRAY",
+          "is_nullable": "NO",
+          "column_default": "'{}'::uuid[]"
+        },
+        {
+          "column_name": "config",
+          "data_type": "jsonb",
+          "is_nullable": "NO",
+          "column_default": "'{}'::jsonb"
+        },
+        {
+          "column_name": "open_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "YES",
+          "column_default": null
+        },
+        {
+          "column_name": "close_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "YES",
+          "column_default": null
+        },
+        {
+          "column_name": "assign_to",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": "'all'::text"
+        },
+        {
+          "column_name": "assigned_user_ids",
+          "data_type": "ARRAY",
+          "is_nullable": "YES",
+          "column_default": null
+        },
+        {
+          "column_name": "assigned_group_ids",
+          "data_type": "ARRAY",
+          "is_nullable": "YES",
+          "column_default": null
+        },
+        {
+          "column_name": "published_by",
+          "data_type": "uuid",
+          "is_nullable": "YES",
+          "column_default": null
+        },
+        {
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "NO",
+          "column_default": "now()"
+        },
+        {
+          "column_name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "NO",
+          "column_default": "now()"
+        }
+      ],
+      "rows": [],
+      "policies": [
+        {
+          "policyname": "Admins can delete exam publications",
+          "cmd": "DELETE",
+          "roles": "{public}",
+          "qual": "(EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = 'admin'::text))))",
+          "with_check": null
+        },
+        {
+          "policyname": "Admins can insert exam publications",
+          "cmd": "INSERT",
+          "roles": "{public}",
+          "qual": null,
+          "with_check": "(EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = 'admin'::text))))"
+        },
+        {
+          "policyname": "Admins can update exam publications",
+          "cmd": "UPDATE",
+          "roles": "{public}",
+          "qual": "(EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = 'admin'::text))))",
+          "with_check": null
+        }
+      ],
+      "indexes": [
+        {
+          "indexdef": "CREATE UNIQUE INDEX exam_publications_pkey ON public.exam_publications USING btree (id)"
+        },
+        {
+          "indexdef": "CREATE UNIQUE INDEX exam_publications_exam_set_id_key ON public.exam_publications USING btree (exam_set_id)"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_exam_publications_status ON public.exam_publications USING btree (status)"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_exam_publications_mode ON public.exam_publications USING btree (mode)"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_exam_publications_published_by ON public.exam_publications USING btree (published_by)"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_exam_publications_updated_at ON public.exam_publications USING btree (updated_at DESC)"
+        }
+      ],
+      "constraints": [
+        {
+          "conname": "exam_publications_assign_to_check",
+          "def": "CHECK ((assign_to = ANY (ARRAY['all'::text, 'selected'::text])))"
+        },
+        {
+          "conname": "exam_publications_exam_set_id_key",
+          "def": "UNIQUE (exam_set_id)"
+        },
+        {
+          "conname": "exam_publications_mode_check",
+          "def": "CHECK ((mode = ANY (ARRAY['mock'::text, 'practice'::text])))"
+        },
+        {
+          "conname": "exam_publications_pkey",
+          "def": "PRIMARY KEY (id)"
+        },
+        {
+          "conname": "exam_publications_published_by_fkey",
+          "def": "FOREIGN KEY (published_by) REFERENCES profiles(id) ON DELETE SET NULL"
+        },
+        {
+          "conname": "exam_publications_status_check",
+          "def": "CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text, 'closed'::text])))"
+        }
+      ]
+    },
+    "exam_schedule_history": {
+      "columns": [
+        {
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": "NO",
+          "column_default": "gen_random_uuid()"
+        },
+        {
+          "column_name": "publication_id",
+          "data_type": "uuid",
+          "is_nullable": "YES",
+          "column_default": null
+        },
+        {
+          "column_name": "exam_set_id",
+          "data_type": "uuid",
+          "is_nullable": "NO",
+          "column_default": null
+        },
+        {
+          "column_name": "exam_set_name",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": null
+        },
+        {
+          "column_name": "mode",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": null
+        },
+        {
+          "column_name": "question_count",
+          "data_type": "integer",
+          "is_nullable": "NO",
+          "column_default": null
+        },
+        {
+          "column_name": "time_limit_minutes",
+          "data_type": "integer",
+          "is_nullable": "NO",
+          "column_default": "40"
+        },
+        {
+          "column_name": "pass_threshold",
+          "data_type": "integer",
+          "is_nullable": "NO",
+          "column_default": "75"
+        },
+        {
+          "column_name": "open_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "YES",
+          "column_default": null
+        },
+        {
+          "column_name": "close_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "YES",
+          "column_default": null
+        },
+        {
+          "column_name": "assign_to",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": "'all'::text"
+        },
+        {
+          "column_name": "assigned_group_ids",
+          "data_type": "ARRAY",
+          "is_nullable": "YES",
+          "column_default": null
+        },
+        {
+          "column_name": "published",
+          "data_type": "boolean",
+          "is_nullable": "NO",
+          "column_default": "false"
+        },
+        {
+          "column_name": "scheduled_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": "NO",
+          "column_default": "now()"
+        },
+        {
+          "column_name": "scheduled_by",
+          "data_type": "uuid",
+          "is_nullable": "YES",
+          "column_default": null
+        }
+      ],
+      "rows": [],
+      "policies": [
+        {
+          "policyname": "Admins can delete exam schedule history",
+          "cmd": "DELETE",
+          "roles": "{public}",
+          "qual": "(EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = 'admin'::text))))",
+          "with_check": null
+        },
+        {
+          "policyname": "Admins can insert exam schedule history",
+          "cmd": "INSERT",
+          "roles": "{public}",
+          "qual": null,
+          "with_check": "(EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = 'admin'::text))))"
+        },
+        {
+          "policyname": "Admins can update exam schedule history",
+          "cmd": "UPDATE",
+          "roles": "{public}",
+          "qual": "(EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = 'admin'::text))))",
+          "with_check": null
+        },
+        {
+          "policyname": "Admins can view exam schedule history",
+          "cmd": "SELECT",
+          "roles": "{public}",
+          "qual": "(EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = 'admin'::text))))",
+          "with_check": null
+        }
+      ],
+      "indexes": [
+        {
+          "indexdef": "CREATE UNIQUE INDEX exam_schedule_history_pkey ON public.exam_schedule_history USING btree (id)"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_exam_schedule_history_scheduled_at ON public.exam_schedule_history USING btree (scheduled_at DESC)"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_exam_schedule_history_exam_set_id ON public.exam_schedule_history USING btree (exam_set_id)"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_exam_schedule_history_publication_id ON public.exam_schedule_history USING btree (publication_id)"
+        },
+        {
+          "indexdef": "CREATE INDEX idx_exam_schedule_history_assigned_group_ids ON public.exam_schedule_history USING gin (assigned_group_ids)"
+        }
+      ],
+      "constraints": [
+        {
+          "conname": "exam_schedule_history_assign_to_check",
+          "def": "CHECK ((assign_to = ANY (ARRAY['all'::text, 'selected'::text])))"
+        },
+        {
+          "conname": "exam_schedule_history_mode_check",
+          "def": "CHECK ((mode = ANY (ARRAY['mock'::text, 'practice'::text])))"
+        },
+        {
+          "conname": "exam_schedule_history_pass_threshold_check",
+          "def": "CHECK (((pass_threshold >= 0) AND (pass_threshold <= 100)))"
+        },
+        {
+          "conname": "exam_schedule_history_pkey",
+          "def": "PRIMARY KEY (id)"
+        },
+        {
+          "conname": "exam_schedule_history_publication_id_fkey",
+          "def": "FOREIGN KEY (publication_id) REFERENCES exam_publications(id) ON DELETE SET NULL"
+        },
+        {
+          "conname": "exam_schedule_history_question_count_check",
+          "def": "CHECK ((question_count > 0))"
+        },
+        {
+          "conname": "exam_schedule_history_scheduled_by_fkey",
+          "def": "FOREIGN KEY (scheduled_by) REFERENCES profiles(id) ON DELETE SET NULL"
+        },
+        {
+          "conname": "exam_schedule_history_time_limit_minutes_check",
+          "def": "CHECK ((time_limit_minutes >= 0))"
+        }
+      ]
+    }
+  },
+  "functions": [
+    {
+      "proname": "cleanup_stale_sessions",
+      "def": "CREATE OR REPLACE FUNCTION public.cleanup_stale_sessions()\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\nAS $function$\nBEGIN\n  DELETE FROM public.active_sessions\n  WHERE last_heartbeat < now() - interval '3 minutes';\nEND;\n$function$\n"
+    },
+    {
+      "proname": "handle_new_user",
+      "def": "CREATE OR REPLACE FUNCTION public.handle_new_user()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\nAS $function$\nBEGIN\n  INSERT INTO public.profiles (id, display_name, student_code, role)\n  VALUES (\n    NEW.id,\n    COALESCE(NEW.raw_user_meta_data ->> 'display_name', NEW.email),\n    NULLIF(NEW.raw_user_meta_data ->> 'student_code', ''),\n    COALESCE(NEW.raw_user_meta_data ->> 'role', 'student')\n  );\n  RETURN NEW;\nEND;\n$function$\n"
+    }
+  ],
+  "auth_triggers": [
+    {
+      "tgname": "on_auth_user_created",
+      "def": "CREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION handle_new_user()"
+    }
+  ]
+}
