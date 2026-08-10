@@ -23,7 +23,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.41.0'
+          flutter-version: '3.44.9'
           channel: 'stable'
           cache: true
 
@@ -38,13 +38,21 @@ jobs:
 
       - name: Check test coverage
         run: |
-          if [ -f coverage/lcov.info ]; then
-            echo "Coverage report generated"
-            # Optionally upload to Codecov
+          test -s coverage/lcov.info
+          total=$(awk -F: '/^LF:/{lf+=$2} /^LH:/{lh+=$2} END{if(lf==0) print 0; else printf "%.2f", lh*100/lf}' coverage/lcov.info)
+          echo "Line coverage: ${total}%"
+          awk -F: 'BEGIN{lf=0;lh=0} /^LF:/{lf+=$2} /^LH:/{lh+=$2} END{exit !(lf>0 && lh*100/lf >= 15)}' coverage/lcov.info
+
+      - name: Reject privileged keys
+        run: |
+          pattern='CXY''toVXP|InNlcnZpY2Vf''cm9sZSI'
+          if git -C .. grep -nE "$pattern" -- ':!*.lock'; then
+            echo "::error::Privileged Supabase key material detected."
+            exit 1
           fi
 
   build-android:
-    name: Build Android (debug)
+    name: Build Android (release compile check)
     needs: analyze-and-test
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
@@ -57,23 +65,27 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.41.0'
+          flutter-version: '3.44.9'
           channel: 'stable'
           cache: true
 
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build APK (debug)
+      - name: Build release app bundle
         run: |
-          flutter build apk --debug \
+          flutter build appbundle --release \
+            --obfuscate \
+            --split-debug-info=build/symbols/appbundle \
             --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
             --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }} \
-            --dart-define=ENV=staging
+            --dart-define=ENV=prod
 
-      - name: Upload APK artifact
+      - name: Upload release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug
-          path: airamd_app/build/app/outputs/flutter-apk/app-debug.apk
+          name: app-release-unsigned
+          path: |
+            airamd_app/build/app/outputs/bundle/release/app-release.aab
+            airamd_app/build/symbols/appbundle/
           retention-days: 7

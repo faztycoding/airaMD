@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Idempotently apply migration 024 (Harmonica + Juvelook) to prod via REST.
 
-Usage:  SVC=<service_role_key> python3 scripts/apply_024.py
+Usage:  SUPABASE_URL=<url> SVC=<service_role_key> python3 scripts/apply_024.py
 
-Reads the service-role key from the SVC env var (never hard-coded here).
+Reads credentials from environment variables (never hard-coded here).
 Safe to re-run: only inserts a (clinic_id, name) pair that is absent.
 """
 import json
@@ -15,7 +15,11 @@ KEY = os.environ.get("SVC")
 if not KEY:
     sys.exit("SVC env var (service_role key) is required")
 
-BASE = "https://pzqjqqaekxmfdlrxbgmk.supabase.co/rest/v1"
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
+if not SUPABASE_URL.startswith("https://"):
+    sys.exit("SUPABASE_URL env var with an https:// URL is required")
+
+BASE = f"{SUPABASE_URL}/rest/v1"
 HEADERS = {
     "apikey": KEY,
     "Authorization": f"Bearer {KEY}",

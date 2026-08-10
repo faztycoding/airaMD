@@ -1,27 +1,28 @@
 #!/usr/bin/env python3
 """Audit airaMD auth: map auth.users <-> staff <-> clinic + roles.
 
-Usage:  SVC=<service_role_key> python3 scripts/auth_audit.py
+Usage:  SUPABASE_URL=<url> SVC=<service_role_key> python3 scripts/auth_audit.py
 Read-only. Optionally reset a password:
-        SVC=<key> python3 scripts/auth_audit.py reset <email> <new_password>
+        SUPABASE_URL=<url> SVC=<key> python3 scripts/auth_audit.py reset <email> <new_password>
 Test a login (uses anon key, no SVC needed):
-        python3 scripts/auth_audit.py test <email> <password>
+        SUPABASE_URL=<url> SUPABASE_ANON_KEY=<key> python3 scripts/auth_audit.py test <email> <password>
 """
 import json
 import os
 import sys
 import urllib.request
 
-B = "https://pzqjqqaekxmfdlrxbgmk.supabase.co"
-ANON = (
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
-    "eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB6cWpxcWFla3htZmRscnhiZ21rIiwicm9sZSI6"
-    "ImFub24iLCJpYXQiOjE3NzQyOTUzNTAsImV4cCI6MjA4OTg3MTM1MH0."
-    "-1GEjKobBky0psImnCkhBZcaFzO3RQZ4gDyQV0MOUeM"
-)
+B = os.environ.get("SUPABASE_URL", "").rstrip("/")
+ANON = os.environ.get("SUPABASE_ANON_KEY", "")
+
+
+def _require_url():
+    if not B.startswith("https://"):
+        sys.exit("SUPABASE_URL env var with an https:// URL is required")
 
 
 def _svc_headers():
+    _require_url()
     k = os.environ.get("SVC")
     if not k:
         sys.exit("SVC env var (service_role key) is required for this command")
@@ -40,6 +41,9 @@ def req(method, path, body=None):
 
 
 def test_login(email, pw):
+    _require_url()
+    if not ANON:
+        sys.exit("SUPABASE_ANON_KEY env var is required for login testing")
     headers = {"apikey": ANON, "Content-Type": "application/json"}
     url = B + "/auth/v1/token?grant_type=password"
     body = json.dumps({"email": email, "password": pw}).encode()
