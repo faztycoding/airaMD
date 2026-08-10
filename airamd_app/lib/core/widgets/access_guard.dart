@@ -189,8 +189,10 @@ class _AccessDeniedPanel extends ConsumerWidget {
       ),
     );
     if (confirmed != true) return;
-    await ref.read(authSignOutActionProvider)();
-    ref.read(appUnlockedProvider.notifier).state = false;
+    final signOut = ref.read(authSignOutActionProvider);
+    final unlockNotifier = ref.read(appUnlockedProvider.notifier);
+    await signOut();
+    unlockNotifier.state = false;
   }
 
   @override

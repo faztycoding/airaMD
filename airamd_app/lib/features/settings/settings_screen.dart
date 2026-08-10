@@ -565,9 +565,15 @@ class _LogoutButton extends StatelessWidget {
           ),
           TextButton(
             onPressed: () async {
+              // Capture everything from ref BEFORE the await — signing out
+              // disposes this screen (auth redirect), and touching `ref`
+              // afterwards throws "Cannot use ref after the widget was
+              // disposed".
+              final signOut = ref.read(authSignOutActionProvider);
+              final unlockNotifier = ref.read(appUnlockedProvider.notifier);
               Navigator.pop(ctx);
-              await ref.read(authSignOutActionProvider)();
-              ref.read(appUnlockedProvider.notifier).state = false;
+              await signOut();
+              unlockNotifier.state = false;
             },
             child: Text(
               l.logoutButton,

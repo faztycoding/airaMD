@@ -49,7 +49,9 @@ class AutoSyncEngine {
       final isOnline = results.any((r) =>
           r == ConnectivityResult.wifi ||
           r == ConnectivityResult.mobile ||
-          r == ConnectivityResult.ethernet);
+          r == ConnectivityResult.ethernet ||
+          r == ConnectivityResult.vpn ||
+          r == ConnectivityResult.other);
 
       if (isOnline && !_isSyncing) {
         processQueue();

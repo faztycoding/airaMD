@@ -7,12 +7,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 final connectivityProvider = StreamProvider<bool>((ref) {
   final connectivity = Connectivity();
 
-  // Map connectivity results to a simple boolean
+  // Map connectivity results to a simple boolean.
+  // `vpn` and `other` count as online too — VPN users and simulator
+  // networks report those types while having full internet access;
+  // excluding them forced the app into offline mode incorrectly.
   bool isOnline(List<ConnectivityResult> results) {
     return results.any((r) =>
         r == ConnectivityResult.wifi ||
         r == ConnectivityResult.mobile ||
-        r == ConnectivityResult.ethernet);
+        r == ConnectivityResult.ethernet ||
+        r == ConnectivityResult.vpn ||
+        r == ConnectivityResult.other);
   }
 
   // Controller that emits online/offline booleans

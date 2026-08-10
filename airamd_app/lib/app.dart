@@ -173,8 +173,15 @@ class _AiraAppState extends ConsumerState<AiraApp> {
 /// Refresh listenable that notifies GoRouter when auth/PIN state changes.
 class _RouterRefresh extends ChangeNotifier {
   _RouterRefresh(WidgetRef ref) {
-    // Listen to auth state changes
-    ref.listen(authSessionProvider, (_, __) => notifyListeners());
+    // Listen to auth state changes.
+    //
+    // NOTE: this must listen to [isAuthenticatedProvider] — the same
+    // provider the redirect reads — not [authSessionProvider]. A plain
+    // `ref.read` in the redirect does not subscribe, so without an active
+    // listener the derived provider is never recomputed and the redirect
+    // keeps seeing a stale `false` after a successful sign-in (login
+    // screen hangs even though the session exists).
+    ref.listen(isAuthenticatedProvider, (_, __) => notifyListeners());
     // Listen to PIN unlock state changes
     ref.listen(appUnlockedProvider, (_, __) => notifyListeners());
   }

@@ -62,6 +62,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
     _logoCtrl.forward();
     Future.delayed(const Duration(milliseconds: 200), () {
+      if (!mounted) return;
       _fadeCtrl.forward();
       _slideCtrl.forward();
     });

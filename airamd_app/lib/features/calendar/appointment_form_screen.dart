@@ -373,7 +373,12 @@ class _AppointmentFormScreenState extends ConsumerState<AppointmentFormScreen> {
                       borderRadius: BorderRadius.circular(12),
                       border: selected ? Border.all(color: AiraColors.woodMid.withValues(alpha: 0.3)) : null,
                     ),
-                    child: ListTile(
+                    // Material(transparent) keeps ink effects working and
+                    // silences the debug assertion about ListTile painting
+                    // on a DecoratedBox ancestor.
+                    child: Material(
+                      color: Colors.transparent,
+                      child: ListTile(
                       dense: true,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       leading: CircleAvatar(
@@ -385,6 +390,7 @@ class _AppointmentFormScreenState extends ConsumerState<AppointmentFormScreen> {
                       subtitle: Text(p.hn ?? p.phone ?? '', style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AiraColors.muted)),
                       trailing: selected ? const Icon(Icons.check_circle, color: AiraColors.sage, size: 20) : null,
                       onTap: () => setState(() => _selectedPatientId = p.id),
+                      ),
                     ),
                   );
                 },

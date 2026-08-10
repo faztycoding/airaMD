@@ -12,6 +12,7 @@ import '../../core/widgets/aira_tap_effect.dart';
 import '../../core/widgets/aira_premium_form.dart';
 import '../../core/services/audit_service.dart';
 import '../../core/localization/app_localizations.dart';
+import 'patient_list_screen.dart';
 
 class PatientFormScreen extends ConsumerStatefulWidget {
   final String? patientId;
@@ -170,19 +171,29 @@ class _PatientFormScreenState extends ConsumerState<PatientFormScreen> {
     );
 
     try {
+      // Use the SAVED record's id for the audit trail — a new patient's
+      // local `patient.id` is '' (server generates it), and passing ''
+      // made the audit RPC fail with `invalid input syntax for type uuid`
+      // so CREATE_PATIENT was never logged.
+      final Patient saved;
       if (widget.isEdit) {
-        await ref.read(patientListProvider.notifier).updatePatient(patient);
+        saved =
+            await ref.read(patientListProvider.notifier).updatePatient(patient);
         ref.invalidate(patientByIdProvider(widget.patientId!));
       } else {
-        await ref.read(patientListProvider.notifier).addPatient(patient);
+        saved = await ref.read(patientListProvider.notifier).addPatient(patient);
       }
       ref.invalidate(patientCountProvider);
+      // PatientListScreen renders from the paginated provider, not the CRUD
+      // notifier above. Invalidate it so a newly-created/edited patient is
+      // visible immediately when this form pops back to the list.
+      ref.invalidate(paginatedPatientsProvider);
 
       // Audit log
       ref.read(auditServiceProvider).log(
         action: widget.isEdit ? 'UPDATE_PATIENT' : 'CREATE_PATIENT',
         entityType: 'patients',
-        entityId: patient.id,
+        entityId: saved.id,
         newData: {'name': '${patient.firstName} ${patient.lastName}'},
       );
 
