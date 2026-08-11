@@ -4,6 +4,7 @@ library;
 export 'enums.dart';
 export 'clinic.dart';
 export 'staff.dart';
+export 'staff_invite.dart';
 export 'staff_schedule.dart';
 export 'patient.dart';
 export 'appointment.dart';

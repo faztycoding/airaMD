@@ -43,6 +43,11 @@ DEFAULT_FILES = [
     # policy, which ORs with — and therefore cancels — every role gate.
     # It must run after 030, which installs the two staff UPDATE policies.
     SUPA / "migrations" / "033_rls_state_repair.sql",
+    SUPA / "migrations" / "034_drop_foreign_app_objects.sql",
+    # 035 adds the authorization helper the invite-staff Edge Function calls.
+    # Its post-check refuses to install if 030's guard triggers are missing,
+    # so it cannot be applied to a database that lost the hardening.
+    SUPA / "migrations" / "035_invite_support.sql",
 ]
 VERIFY_FILE = SUPA / "verify_030.sql"
 

@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/models.dart';
 import '../services/logger_service.dart';
 import 'base_repository.dart';
+import 'repository_exceptions.dart';
 
 class StaffRepository extends BaseRepository {
   StaffRepository(SupabaseClient client) : super(client, 'staff');
@@ -34,6 +35,77 @@ class StaffRepository extends BaseRepository {
   Future<Staff> updateStaff(Staff staff) async {
     final data = await update(staff.id, staff.toUpdateJson());
     return Staff.fromJson(data);
+  }
+
+  /// Create a login account AND its staff row in one call, as an OWNER.
+  ///
+  /// Backed by the `invite-staff` Edge Function. Public sign-up is disabled
+  /// on this project, so this is the only way a new staff member can get an
+  /// account without someone opening the Supabase dashboard.
+  ///
+  /// The function derives the clinic and verifies OWNER from the caller's
+  /// JWT — nothing this method sends can influence which clinic the new
+  /// member lands in, or grant a role the caller is not entitled to give.
+  ///
+  /// Returns the created member plus a one-time temporary password. That
+  /// password is not stored anywhere and cannot be fetched again; show it
+  /// once and let the person change it in Settings → Security, or have them
+  /// use "forgot password" so nobody else ever sees it.
+  ///
+  /// Throws [DomainValidationException] for a bad email or name,
+  /// [ForbiddenException] when the caller is not an active OWNER,
+  /// [EmailAlreadyInUseException] when the address is taken, and
+  /// [RateLimitedException] when the clinic has invited too many people
+  /// in the last hour.
+  Future<InviteResult> inviteStaff(StaffInvite invite) async {
+    final invalid = invite.validationError();
+    if (invalid != null) {
+      throw DomainValidationException(invalid.name);
+    }
+
+    final FunctionResponse res;
+    try {
+      res = await client.functions.invoke(
+        'invite-staff',
+        body: invite.toJson(),
+      );
+    } on FunctionException catch (e) {
+      throw _mapInviteFailure(e.status, e.details, e);
+    } on Exception catch (e) {
+      if (BaseRepository.looksLikeNetworkError(e)) rethrow;
+      throw UnknownRepositoryException('invite_failed: $e', e);
+    }
+
+    if (res.status < 200 || res.status >= 300) {
+      throw _mapInviteFailure(res.status, res.data, null);
+    }
+
+    final data = res.data;
+    if (data is! Map) {
+      throw const UnknownRepositoryException('invite_bad_response');
+    }
+    return InviteResult.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Translate the Edge Function's status + error code into a typed failure.
+  ///
+  /// Matching on the status code first (not the message text) keeps this
+  /// stable if the function's wording changes.
+  static RepositoryException _mapInviteFailure(
+    int status,
+    Object? payload,
+    Object? cause,
+  ) {
+    final code = payload is Map ? '${payload['error'] ?? ''}' : '$payload';
+    return switch (status) {
+      401 => const MissingContextException('session'),
+      403 => ForbiddenException(code.isEmpty ? 'forbidden' : code, cause),
+      409 => EmailAlreadyInUseException(cause),
+      429 => RateLimitedException(cause),
+      400 => DomainValidationException(code.isEmpty ? 'invalid' : code, cause),
+      _ => UnknownRepositoryException(
+          code.isEmpty ? 'invite_failed_$status' : code, cause),
+    };
   }
 
   /// Claim the staff row an OWNER pre-created for this account's email.

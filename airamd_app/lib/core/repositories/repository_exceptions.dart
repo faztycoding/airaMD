@@ -51,6 +51,22 @@ class ForbiddenException extends RepositoryException {
   const ForbiddenException(super.message, [super.cause]);
 }
 
+/// The email address already has an account.
+///
+/// Deliberately does NOT say whether that account belongs to this clinic,
+/// another clinic, or no clinic at all — the server returns one generic
+/// conflict so the invite endpoint cannot be used to discover which
+/// addresses are registered.
+class EmailAlreadyInUseException extends RepositoryException {
+  const EmailAlreadyInUseException([Object? cause])
+      : super('email_taken', cause);
+}
+
+/// Too many requests in a short window; the server refused this one.
+class RateLimitedException extends RepositoryException {
+  const RateLimitedException([Object? cause]) : super('rate_limited', cause);
+}
+
 /// Unknown / unmapped backend error. Wraps the original error so callers can
 /// still inspect / log it but cannot match on string content.
 class UnknownRepositoryException extends RepositoryException {

@@ -61,6 +61,10 @@ void main() {
             return const VersionConflictException();
           case 4:
             return const ForbiddenException('forbidden: requires OWNER');
+          case 5:
+            return const EmailAlreadyInUseException();
+          case 6:
+            return const RateLimitedException();
           default:
             return const NotFoundException('patient');
         }
@@ -76,6 +80,8 @@ void main() {
           VersionConflictException() => 'version',
           NotFoundException() => 'missing',
           ForbiddenException() => 'forbidden',
+          EmailAlreadyInUseException() => 'email_taken',
+          RateLimitedException() => 'rate_limited',
           UnknownRepositoryException() => 'unknown',
           MissingContextException() => 'context',
           RenderFailureException() => 'render',
@@ -87,6 +93,8 @@ void main() {
       expect(tagFor(pickError(2)), 'qty');
       expect(tagFor(pickError(3)), 'version');
       expect(tagFor(pickError(4)), 'forbidden');
+      expect(tagFor(pickError(5)), 'email_taken');
+      expect(tagFor(pickError(6)), 'rate_limited');
       expect(tagFor(pickError(99)), 'missing');
     });
   });
