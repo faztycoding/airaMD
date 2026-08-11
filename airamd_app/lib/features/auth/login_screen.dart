@@ -178,18 +178,109 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     setState(() { _loading = true; _errorMessage = null; });
 
     try {
+      // No `redirectTo`: recovery is completed with the emailed CODE, not a
+      // link. The link form resolves to the project's `site_url`, which has
+      // no meaning on a phone — that is why this button used to send mail
+      // nobody could act on.
       await ref.read(supabaseClientProvider).auth.resetPasswordForEmail(
         _emailCtrl.text.trim(),
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(context.l10n.resetEmailSent),
+            content: Text(context.l10n.resetCodeSent),
             backgroundColor: AiraColors.sage,
           ),
         );
-        _switchMode(_AuthMode.login);
+        _switchMode(_AuthMode.otpVerify);
       }
+    } on AuthException catch (e) {
+      setState(() => _errorMessage = _mapAuthError(e.message));
+    } catch (e) {
+      setState(() => _errorMessage = _mapGenericError(e));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// Complete a password recovery started from the forgot-password screen.
+  ///
+  /// Two server calls that must both succeed:
+  ///   1. `verifyOTP(type: recovery)` exchanges the emailed code for a
+  ///      short-lived session. Without a session the update below is
+  ///      rejected — this is what makes the code a proof of email ownership.
+  ///   2. `updateUser(password:)` sets the new password on that session.
+  ///
+  /// If step 2 fails the user is left signed in with the old password
+  /// intact, which is recoverable; they can simply try again.
+  Future<void> _handleOtpVerify() async {
+    final otp = _otpCtrl.text.trim();
+    if (otp.isEmpty) {
+      setState(() => _errorMessage = context.l10n.otpRequired);
+      return;
+    }
+    final newPassword = _passwordCtrl.text;
+    if (newPassword.length < 8) {
+      setState(() => _errorMessage = context.l10n.passwordTooShort);
+      return;
+    }
+
+    setState(() { _loading = true; _errorMessage = null; });
+
+    try {
+      final client = ref.read(supabaseClientProvider);
+      await client.auth.verifyOTP(
+        email: _emailCtrl.text.trim(),
+        token: otp,
+        type: OtpType.recovery,
+      );
+      await client.auth.updateUser(UserAttributes(password: newPassword));
+
+      // Sign back out so the user proves the new password works, instead of
+      // being dropped into the app on a session created by an email code.
+      await client.auth.signOut();
+
+      if (!mounted) return;
+      _otpCtrl.clear();
+      _passwordCtrl.clear();
+      _switchMode(_AuthMode.login);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.passwordResetSuccess),
+          backgroundColor: AiraColors.sage,
+        ),
+      );
+    } on AuthException catch (e) {
+      final lower = e.message.toLowerCase();
+      final expired = lower.contains('expired') ||
+          lower.contains('invalid') ||
+          lower.contains('token');
+      setState(() => _errorMessage =
+          expired ? context.l10n.otpInvalid : _mapAuthError(e.message));
+    } catch (e) {
+      setState(() => _errorMessage = _mapGenericError(e));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// Re-send the recovery code without leaving OTP mode.
+  Future<void> _resendRecoveryCode() async {
+    if (_loading) return;
+    setState(() { _loading = true; _errorMessage = null; });
+    try {
+      await ref
+          .read(supabaseClientProvider)
+          .auth
+          .resetPasswordForEmail(_emailCtrl.text.trim());
+      if (!mounted) return;
+      _otpCtrl.clear();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.resetCodeSent),
+          backgroundColor: AiraColors.sage,
+        ),
+      );
     } on AuthException catch (e) {
       setState(() => _errorMessage = _mapAuthError(e.message));
     } catch (e) {
@@ -553,6 +644,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
               label: context.l10n.email,
               icon: Icons.email_outlined,
               keyboardType: TextInputType.emailAddress,
+              // The address is fixed once a code has been sent to it —
+              // editing it here would verify the code against a different
+              // account and fail confusingly.
+              enabled: _mode != _AuthMode.otpVerify,
               validator: (v) {
                 if (v == null || v.trim().isEmpty) return context.l10n.fieldRequired;
                 if (!v.contains('@') || !v.contains('.')) return context.l10n.invalidEmail;
@@ -560,12 +655,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
               },
             ),
 
+            // Recovery code from the email.
+            if (_mode == _AuthMode.otpVerify) ...[
+              const SizedBox(height: 14),
+              _buildField(
+                controller: _otpCtrl,
+                label: context.l10n.otpLabel,
+                hint: context.l10n.otpHint,
+                icon: Icons.pin_rounded,
+                keyboardType: TextInputType.number,
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? context.l10n.otpRequired
+                    : null,
+              ),
+            ],
+
             if (_mode != _AuthMode.forgotPassword) ...[
               const SizedBox(height: 14),
               // Password
               _buildField(
                 controller: _passwordCtrl,
-                label: context.l10n.password,
+                label: _mode == _AuthMode.otpVerify
+                    ? context.l10n.newPassword
+                    : context.l10n.password,
                 icon: Icons.lock_outline_rounded,
                 obscure: _obscurePassword,
                 suffixIcon: IconButton(
@@ -578,7 +690,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 ),
                 validator: (v) {
                   if (v == null || v.isEmpty) return context.l10n.fieldRequired;
-                  if (_mode == _AuthMode.signup && v.length < 8) return context.l10n.passwordTooShort;
+                  // 8 is the server minimum (password_min_length). Enforcing
+                  // it here too keeps the failure on the field instead of
+                  // coming back as an opaque AuthException.
+                  if ((_mode == _AuthMode.signup ||
+                          _mode == _AuthMode.otpVerify) &&
+                      v.length < 8) {
+                    return context.l10n.passwordTooShort;
+                  }
                   return null;
                 },
               ),
@@ -651,11 +770,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     String? hint,
     TextInputType? keyboardType,
     bool obscure = false,
+    bool enabled = true,
     Widget? suffixIcon,
     String? Function(String?)? validator,
   }) {
     return TextFormField(
       controller: controller,
+      enabled: enabled,
       obscureText: obscure,
       keyboardType: keyboardType,
       validator: validator,
@@ -752,7 +873,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         ),
         const SizedBox(width: 4),
         AiraTapEffect(
-          onTap: () => _switchMode(_modeSwitchTarget),
+          // In OTP mode this link is "resend code", not a mode switch —
+          // sending the user back to login here would throw away the address
+          // they already asked a code for.
+          onTap: () => _mode == _AuthMode.otpVerify
+              ? _resendRecoveryCode()
+              : _switchMode(_modeSwitchTarget),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
             child: Text(
@@ -784,6 +910,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         _handleForgotPassword();
         break;
       case _AuthMode.otpVerify:
+        _handleOtpVerify();
         break;
     }
   }

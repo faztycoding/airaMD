@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:uuid/uuid.dart';
 import '../../config/theme.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
+import '../../core/repositories/repository_exceptions.dart';
 import '../../core/widgets/aira_tap_effect.dart';
 import '../../core/widgets/aira_premium_form.dart';
 import '../../core/localization/app_localizations.dart';
@@ -174,17 +175,13 @@ class StaffManagementScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      // Invitation email.
+                      // Login email.
                       //
-                      // Public sign-up is DISABLED on this project, so the
-                      // owner creates the account in the Supabase dashboard
-                      // (Authentication > Users > Add user) using exactly
-                      // this address. On that person's first login
-                      // `claim_staff_invitation()` links their auth user to
-                      // this row and grants the role chosen above.
-                      //
-                      // Without an email here the row is just a name in a
-                      // list — it can never log in.
+                      // For a NEW staff member this is required: the
+                      // invite-staff Edge Function creates the auth account
+                      // and the staff row together, keyed on this address.
+                      // Once an account is linked the address is fixed —
+                      // changing it here would not move the auth user.
                       TextField(
                         controller: emailCtrl,
                         style: airaFieldTextStyle,
@@ -192,34 +189,45 @@ class StaffManagementScreen extends ConsumerWidget {
                         autocorrect: false,
                         enabled: existing?.userId == null,
                         decoration: airaFieldDecoration(
-                          label: context.l10n.isThai
-                              ? 'อีเมลสำหรับเข้าสู่ระบบ'
-                              : 'Login email',
+                          label: isEdit
+                              ? context.l10n.loginEmail
+                              : '${context.l10n.loginEmail} *',
                           hint: existing?.userId != null
-                              ? (context.l10n.isThai
-                                  ? 'เชื่อมบัญชีแล้ว'
-                                  : 'Account already linked')
-                              : (context.l10n.isThai
-                                  ? 'สร้างบัญชีอีเมลนี้ใน Supabase ก่อน'
-                                  : 'Create this account in Supabase first'),
+                              ? context.l10n.loginEmailLinked
+                              : context.l10n.loginEmailHint,
                           prefixIcon: Icons.alternate_email_rounded,
                         ),
                       ),
-                      if (existing?.userId == null) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          context.l10n.isThai
-                              ? 'ขั้นตอน: สร้างบัญชีอีเมลนี้ใน Supabase → Authentication → '
-                                  'Users → Add user แล้วให้พนักงานล็อกอิน ระบบจะผูกสิทธิ์ให้เอง'
-                              : 'Steps: create this email in Supabase > Authentication > '
-                                  'Users > Add user, then have them log in — the role links itself.',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 11,
-                            color: AiraColors.muted,
-                            height: 1.35,
-                          ),
-                        ),
-                      ],
+                      // Creating a second owner is allowed on purpose — a
+                      // clinic with one owner has a bus factor of one — but
+                      // it should never happen by accident.
+                      ValueListenableBuilder<StaffRole>(
+                        valueListenable: roleNotifier,
+                        builder: (_, role, __) => role == StaffRole.owner
+                            ? Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  children: [
+                                    const Icon(Icons.info_outline_rounded,
+                                        size: 14, color: AiraColors.gold),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        context.l10n.ownerRoleWarning,
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 11,
+                                          color: AiraColors.muted,
+                                          height: 1.35,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
                       const SizedBox(height: 14),
                       // License number (เลข ว.) — only meaningful for
                       // doctors / owners but the field is always available
@@ -302,6 +310,18 @@ class StaffManagementScreen extends ConsumerWidget {
                         }
                         final invitedEmail =
                             emailCtrl.text.trim().toLowerCase();
+                        // A new staff member with no email is a name in a
+                        // list that can never log in — the exact dead row
+                        // this screen used to produce. Require it.
+                        if (!isEdit && invitedEmail.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(context.l10n.pleaseFillRequired),
+                              backgroundColor: AiraColors.terra,
+                            ),
+                          );
+                          return;
+                        }
                         if (invitedEmail.isNotEmpty &&
                             !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
                                 .hasMatch(invitedEmail)) {
@@ -327,17 +347,48 @@ class StaffManagementScreen extends ConsumerWidget {
                         }
                         final repo = ref.read(staffRepoProvider);
 
+                        // ─── New staff: create the account server-side ───
+                        // The Edge Function makes the auth user and the
+                        // staff row in one call, so there is no window where
+                        // one exists without the other.
+                        if (!isEdit) {
+                          try {
+                            final result = await repo.inviteStaff(StaffInvite(
+                              email: invitedEmail,
+                              fullName: nameCtrl.text.trim(),
+                              role: roleNotifier.value,
+                              nickname: nickCtrl.text.trim(),
+                              licenseNumber: licenseCtrl.text.trim(),
+                            ));
+                            ref.invalidate(_staffListProvider);
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            if (context.mounted) {
+                              await _showInviteResult(context, result);
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(_inviteErrorText(context, e)),
+                                  backgroundColor: AiraColors.terra,
+                                ),
+                              );
+                            }
+                          }
+                          return;
+                        }
+
                         final staff = Staff(
-                          id: existing?.id ?? const Uuid().v4(),
+                          id: existing.id,
                           clinicId: clinicId,
-                          userId: existing?.userId,
+                          userId: existing.userId,
                           fullName: nameCtrl.text.trim(),
                           nickname: nickCtrl.text.trim().isEmpty ? null : nickCtrl.text.trim(),
                           role: roleNotifier.value,
                           baseSalary: double.tryParse(salaryCtrl.text.trim()),
                           isActive: activeNotifier.value,
-                          pinHash: existing?.pinHash,
-                          avatarUrl: existing?.avatarUrl,
+                          pinHash: existing.pinHash,
+                          avatarUrl: existing.avatarUrl,
                           licenseNumber: licenseCtrl.text.trim().isEmpty
                               ? null
                               : licenseCtrl.text.trim(),
@@ -346,11 +397,7 @@ class StaffManagementScreen extends ConsumerWidget {
                         );
 
                         try {
-                          if (isEdit) {
-                            await repo.updateStaff(staff);
-                          } else {
-                            await repo.create(staff);
-                          }
+                          await repo.updateStaff(staff);
                           ref.invalidate(_staffListProvider);
                           ref.invalidate(currentStaffProvider);
                           if (ctx.mounted) Navigator.pop(ctx);
@@ -375,9 +422,20 @@ class StaffManagementScreen extends ConsumerWidget {
                           boxShadow: [BoxShadow(color: AiraColors.woodDk.withValues(alpha: 0.2), blurRadius: 12, offset: const Offset(0, 4))],
                         ),
                         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          const Icon(Icons.check_circle_rounded, size: 18, color: Colors.white),
+                          Icon(
+                            isEdit
+                                ? Icons.check_circle_rounded
+                                : Icons.person_add_alt_1_rounded,
+                            size: 18,
+                            color: Colors.white,
+                          ),
                           const SizedBox(width: 8),
-                          Text(context.l10n.save, style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
+                          Text(
+                            isEdit
+                                ? context.l10n.save
+                                : context.l10n.inviteStaffAction,
+                            style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white),
+                          ),
                         ]),
                       ),
                     ),
@@ -397,6 +455,206 @@ class StaffManagementScreen extends ConsumerWidget {
       case StaffRole.doctor: return l.doctor;
       case StaffRole.receptionist: return l.receptionist;
     }
+  }
+
+  /// Turn a repository failure into something a clinic owner can act on.
+  ///
+  /// The server deliberately returns one generic conflict for every "this
+  /// address is taken" case, so this cannot say more than that either —
+  /// which is the point.
+  static String _inviteErrorText(BuildContext context, Object e) {
+    final l = context.l10n;
+    return switch (e) {
+      EmailAlreadyInUseException() => l.inviteEmailTaken,
+      ForbiddenException() => l.inviteForbidden,
+      RateLimitedException() => l.inviteRateLimited,
+      DomainValidationException() => l.invalidEmail,
+      MissingContextException() => l.clinicContextMissing,
+      _ => l.saveFailed('$e'),
+    };
+  }
+
+  /// Show the new account's credentials exactly once.
+  ///
+  /// `barrierDismissible: false` and no back affordance: the temporary
+  /// password is not stored anywhere and cannot be fetched again, so
+  /// dismissing this by accident means the owner has to delete the staff
+  /// member and start over.
+  static Future<void> _showInviteResult(
+    BuildContext context,
+    InviteResult result,
+  ) {
+    final l = context.l10n;
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20)),
+        title: Row(children: [
+          const Icon(Icons.verified_user_rounded,
+              color: AiraColors.sage, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              l.accountCreated,
+              style: GoogleFonts.playfairDisplay(
+                fontSize: 19,
+                fontWeight: FontWeight.w700,
+                color: AiraColors.charcoal,
+              ),
+            ),
+          ),
+        ]),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _CredentialRow(label: l.email, value: result.email),
+              const SizedBox(height: 10),
+              _CredentialRow(
+                label: l.tempPassword,
+                value: result.tempPassword,
+                monospace: true,
+              ),
+              const SizedBox(height: 14),
+              _InviteNote(
+                icon: Icons.warning_amber_rounded,
+                color: AiraColors.terra,
+                text: l.tempPasswordShownOnce,
+              ),
+              const SizedBox(height: 8),
+              _InviteNote(
+                icon: Icons.lock_reset_rounded,
+                color: AiraColors.muted,
+                text: l.tempPasswordChangeHint,
+              ),
+              const SizedBox(height: 8),
+              _InviteNote(
+                icon: Icons.shield_outlined,
+                color: AiraColors.sage,
+                text: l.tempPasswordPrivateAlt,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              l.understood,
+              style: GoogleFonts.plusJakartaSans(
+                fontWeight: FontWeight.w700,
+                color: AiraColors.woodMid,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A copyable label/value pair in the credential dialog.
+class _CredentialRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool monospace;
+  const _CredentialRow({
+    required this.label,
+    required this.value,
+    this.monospace = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: AiraColors.muted,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: AiraColors.creamDk,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(children: [
+            Expanded(
+              child: SelectableText(
+                value,
+                style: monospace
+                    ? const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 15,
+                        letterSpacing: 1.1,
+                        color: AiraColors.charcoal,
+                      )
+                    : GoogleFonts.plusJakartaSans(
+                        fontSize: 14, color: AiraColors.charcoal),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.copy_rounded, size: 18),
+              color: AiraColors.woodMid,
+              tooltip: context.l10n.copied,
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: value));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(context.l10n.copied),
+                    backgroundColor: AiraColors.sage,
+                    duration: const Duration(seconds: 1),
+                  ),
+                );
+              },
+            ),
+          ]),
+        ),
+      ],
+    );
+  }
+}
+
+class _InviteNote extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String text;
+  const _InviteNote({
+    required this.icon,
+    required this.color,
+    required this.text,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 15, color: color),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Text(
+            text,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 11.5,
+              color: AiraColors.muted,
+              height: 1.4,
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 

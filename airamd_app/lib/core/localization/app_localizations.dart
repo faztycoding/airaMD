@@ -55,10 +55,24 @@ class AppL10n {
   String get passwordTooShort => isThai ? 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร' : 'Password must be at least 8 characters';
   String get invalidEmail => isThai ? 'รูปแบบอีเมลไม่ถูกต้อง' : 'Invalid email format';
   String get fieldRequired => isThai ? 'กรุณากรอกข้อมูล' : 'This field is required';
-  String get verifyOtp => isThai ? 'ยืนยัน OTP' : 'Verify OTP';
-  String get otpDesc => isThai ? 'กรอกรหัส OTP ที่ส่งไปยังอีเมลของคุณ' : 'Enter the OTP sent to your email';
+  String get verifyOtp => isThai ? 'ตั้งรหัสผ่านใหม่' : 'Set a new password';
+  String get otpDesc => isThai
+      ? 'กรอกรหัสที่ส่งไปยังอีเมลของคุณ พร้อมรหัสผ่านใหม่'
+      : 'Enter the code sent to your email, and your new password';
   String get verifyButton => isThai ? 'ยืนยัน' : 'Verify';
-  String get resendOtp => isThai ? 'ส่ง OTP ใหม่' : 'Resend OTP';
+  String get resendOtp => isThai ? 'ส่งรหัสใหม่' : 'Resend code';
+  String get otpLabel => isThai ? 'รหัสจากอีเมล' : 'Code from email';
+  String get otpHint => isThai ? 'ตัวเลข 8 หลัก' : '8 digits';
+  String get otpRequired => isThai ? 'กรุณากรอกรหัสจากอีเมล' : 'Enter the code from your email';
+  String get otpInvalid => isThai
+      ? 'รหัสไม่ถูกต้องหรือหมดอายุ กรุณากดส่งรหัสใหม่'
+      : 'That code is wrong or expired — request a new one';
+  String get passwordResetSuccess => isThai
+      ? 'ตั้งรหัสผ่านใหม่เรียบร้อย เข้าสู่ระบบได้เลย'
+      : 'Password updated — you can sign in now';
+  String get resetCodeSent => isThai
+      ? 'ส่งรหัสไปที่อีเมลแล้ว'
+      : 'Code sent to your email';
   String get poweredBy => isThai ? 'ขับเคลื่อนโดย' : 'Powered by';
   String get logoutConfirm => isThai ? 'ต้องการออกจากระบบหรือไม่?' : 'Are you sure you want to sign out?';
   String get logoutButton => isThai ? 'ออกจากระบบ' : 'Sign Out';
@@ -434,6 +448,41 @@ class AppL10n {
   String get owner => isThai ? 'เจ้าของระบบ' : 'Owner';
   String get doctor => isThai ? 'แพทย์' : 'Doctor';
   String get receptionist => isThai ? 'พนักงานต้อนรับ' : 'Receptionist';
+
+  // ─── Staff invitation (in-app account creation) ──────────────
+  String get inviteStaffTitle => isThai ? 'เพิ่มพนักงานใหม่' : 'Add New Staff';
+  String get inviteStaffAction =>
+      isThai ? 'สร้างบัญชีให้พนักงาน' : 'Create staff account';
+  String get loginEmail => isThai ? 'อีเมลสำหรับเข้าสู่ระบบ' : 'Login email';
+  String get loginEmailHint => isThai
+      ? 'พนักงานจะใช้อีเมลนี้ล็อกอิน'
+      : 'The staff member logs in with this address';
+  String get loginEmailLinked =>
+      isThai ? 'เชื่อมบัญชีแล้ว' : 'Account already linked';
+  String get accountCreated => isThai ? 'สร้างบัญชีแล้ว' : 'Account created';
+  String get tempPassword => isThai ? 'รหัสผ่านชั่วคราว' : 'Temporary password';
+  String get tempPasswordShownOnce => isThai
+      ? 'รหัสนี้แสดงเพียงครั้งเดียว ระบบไม่ได้เก็บไว้และเรียกดูอีกไม่ได้'
+      : 'Shown once only — it is not stored and cannot be retrieved again.';
+  String get tempPasswordChangeHint => isThai
+      ? 'ให้พนักงานเปลี่ยนรหัสทันทีที่ ตั้งค่า → ความปลอดภัย'
+      : 'Have them change it right away in Settings → Security.';
+  String get tempPasswordPrivateAlt => isThai
+      ? 'หรือให้พนักงานกด "ลืมรหัสผ่าน" ที่หน้าล็อกอินเพื่อตั้งรหัสเอง โดยที่คุณไม่ต้องเห็นรหัส'
+      : 'Or have them tap "Forgot password" at the login screen and set their own — you never see it.';
+  String get copied => isThai ? 'คัดลอกแล้ว' : 'Copied';
+  String get ownerRoleWarning => isThai
+      ? 'เจ้าของระบบมีสิทธิ์เต็ม รวมถึงจัดการพนักงานและลบข้อมูล'
+      : 'An owner has full rights, including managing staff and deleting records.';
+  String get inviteEmailTaken => isThai
+      ? 'อีเมลนี้มีบัญชีอยู่แล้ว'
+      : 'That email already has an account';
+  String get inviteForbidden => isThai
+      ? 'เฉพาะเจ้าของระบบเท่านั้นที่เพิ่มพนักงานได้'
+      : 'Only an owner can add staff';
+  String get inviteRateLimited => isThai
+      ? 'เพิ่มพนักงานบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่'
+      : 'Too many new accounts recently — please wait and try again';
 
   // ═══════════════════════════════════════════════════════════════
   // Auth / PIN Lock

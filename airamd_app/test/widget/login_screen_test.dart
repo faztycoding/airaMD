@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:airamd/core/localization/app_localizations.dart';
 import 'package:airamd/features/auth/login_screen.dart';
 import '../helpers/test_app.dart';
 
@@ -149,6 +150,32 @@ void main() {
 
       // Should be back in login mode with 2 fields
       expect(find.byType(TextFormField), findsNWidgets(2));
+    });
+
+    testWidgets('recovery copy points at a code, never a link',
+        (tester) async {
+      // Recovery is completed with the emailed code. The link form resolves
+      // to the project's site_url, which is meaningless on a phone — that is
+      // exactly why this button used to send mail nobody could act on. If the
+      // wording ever goes back to "link", the email template and this screen
+      // have drifted apart again.
+      final th = AppL10n(const Locale('th', 'TH'));
+      final en = AppL10n(const Locale('en', 'US'));
+
+      expect(th.resetCodeSent, contains('รหัส'));
+      expect(en.resetCodeSent.toLowerCase(), contains('code'));
+
+      expect(th.otpDesc, contains('รหัส'));
+      expect(en.otpDesc.toLowerCase(), contains('code'));
+      expect(en.otpDesc.toLowerCase(), isNot(contains('link')));
+
+      // The OTP screen sets a password, so it must say so.
+      expect(en.verifyOtp.toLowerCase(), contains('password'));
+      expect(th.verifyOtp, contains('รหัสผ่าน'));
+
+      // Resend must read as resend, not as "go back to login".
+      expect(th.resendOtp, contains('ส่ง'));
+      expect(en.resendOtp.toLowerCase(), contains('resend'));
     });
 
     testWidgets('should switch back from forgot password to login',
