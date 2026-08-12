@@ -484,6 +484,25 @@ class AppL10n {
       ? 'เพิ่มพนักงานบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่'
       : 'Too many new accounts recently — please wait and try again';
 
+  // ─── Staff deletion ───────────────────────────────────────────
+  String get deleteStaffAction => isThai ? 'ลบพนักงาน' : 'Delete staff';
+  String get deleteStaffConfirmTitle =>
+      isThai ? 'ลบพนักงานคนนี้?' : 'Delete this staff member?';
+  String deleteStaffConfirmBody(String name) => isThai
+      ? 'บัญชีของ "$name" และสิทธิ์เข้าสู่ระบบจะถูกลบถาวร กู้คืนไม่ได้'
+      : '"$name"\'s account and login access will be permanently deleted. This cannot be undone.';
+  String get deleteStaffSuccess =>
+      isThai ? 'ลบพนักงานแล้ว' : 'Staff member deleted';
+  String get deleteStaffHasHistory => isThai
+      ? 'ลบไม่ได้เพราะมีประวัติงาน (การรักษา นัดหมาย การเงิน ฯลฯ) ผูกอยู่ — ใช้ "ปิดใช้งาน" แทน'
+      : 'Cannot delete: this staff member has history (treatments, appointments, charges, etc.) attached — deactivate instead';
+  String get deleteStaffLastOwner => isThai
+      ? 'ลบไม่ได้เพราะเป็นเจ้าของระบบคนสุดท้ายที่ยังใช้งานอยู่'
+      : 'Cannot delete: this is the clinic\'s last active owner';
+  String get deleteStaffForbidden => isThai
+      ? 'เฉพาะเจ้าของระบบเท่านั้นที่ลบพนักงานได้'
+      : 'Only an owner can delete staff';
+
   // ═══════════════════════════════════════════════════════════════
   // Auth / PIN Lock
   // ═══════════════════════════════════════════════════════════════

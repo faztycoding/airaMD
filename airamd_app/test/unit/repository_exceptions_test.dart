@@ -50,6 +50,19 @@ void main() {
       expect(ex.message, 'ยังไม่ได้วาด Diagram');
     });
 
+    test('StaffHasHistoryException is distinct from other conflicts', () {
+      const ex = StaffHasHistoryException();
+      expect(ex, isA<RepositoryException>());
+      expect(ex, isNot(isA<EmailAlreadyInUseException>()));
+      expect(ex.message, 'staff_has_history');
+    });
+
+    test('LastOwnerException carries its own message', () {
+      const ex = LastOwnerException();
+      expect(ex, isA<RepositoryException>());
+      expect(ex.message, 'last_owner_protected');
+    });
+
     test('callers can switch on the sealed hierarchy', () {
       RepositoryException pickError(int code) {
         switch (code) {
@@ -86,6 +99,8 @@ void main() {
           MissingContextException() => 'context',
           RenderFailureException() => 'render',
           DomainValidationException() => 'validation',
+          StaffHasHistoryException() => 'staff_has_history',
+          LastOwnerException() => 'last_owner',
         };
       }
 

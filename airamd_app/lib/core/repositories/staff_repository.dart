@@ -156,6 +156,58 @@ class StaffRepository extends BaseRepository {
     }
   }
 
+  /// Permanently delete a staff member's login and staff row.
+  ///
+  /// Backed by the `delete-staff` Edge Function. Only allowed when the
+  /// staff member has zero clinical/financial history attached — anyone
+  /// who has touched a treatment, appointment, charge, inventory move, or
+  /// message must be deactivated instead (see [updateStaff] with
+  /// `isActive: false`), so their existing records keep an owner.
+  ///
+  /// Throws [ForbiddenException] when the caller is not an active OWNER of
+  /// this staff member's clinic, [StaffHasHistoryException] when the staff
+  /// member has history and must be deactivated instead, and
+  /// [LastOwnerException] when this is the clinic's last active OWNER.
+  Future<void> deleteStaff(String staffId) async {
+    final FunctionResponse res;
+    try {
+      res = await client.functions.invoke(
+        'delete-staff',
+        body: {'staff_id': staffId},
+      );
+    } on FunctionException catch (e) {
+      throw _mapDeleteFailure(e.status, e.details, e);
+    } on Exception catch (e) {
+      if (BaseRepository.looksLikeNetworkError(e)) rethrow;
+      throw UnknownRepositoryException('delete_failed: $e', e);
+    }
+
+    if (res.status < 200 || res.status >= 300) {
+      throw _mapDeleteFailure(res.status, res.data, null);
+    }
+  }
+
+  static RepositoryException _mapDeleteFailure(
+    int status,
+    Object? payload,
+    Object? cause,
+  ) {
+    final code = payload is Map ? '${payload['error'] ?? ''}' : '$payload';
+    if (status == 409 && code == 'last_owner_protected') {
+      return LastOwnerException(cause);
+    }
+    if (status == 409 && code == 'staff_has_history') {
+      return StaffHasHistoryException(cause);
+    }
+    return switch (status) {
+      401 => const MissingContextException('session'),
+      403 => ForbiddenException(code.isEmpty ? 'forbidden' : code, cause),
+      404 => NotFoundException('staff', cause),
+      _ => UnknownRepositoryException(
+          code.isEmpty ? 'delete_failed_$status' : code, cause),
+    };
+  }
+
   /// Get doctors only.
   Future<List<Staff>> getDoctors(String clinicId) async {
     final data = await client

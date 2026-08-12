@@ -99,3 +99,22 @@ class RenderFailureException extends RepositoryException {
 class DomainValidationException extends RepositoryException {
   const DomainValidationException(super.message, [super.cause]);
 }
+
+/// A staff member cannot be permanently deleted because clinical or
+/// financial history (treatments, appointments, charges, inventory
+/// movements, messages) still references them.
+///
+/// Deleting the row would either fail the FK constraint or silently null out
+/// "who did this" on records that must stay attributable — neither is
+/// acceptable, so the server refuses and the UI should offer deactivation
+/// instead.
+class StaffHasHistoryException extends RepositoryException {
+  const StaffHasHistoryException([Object? cause])
+      : super('staff_has_history', cause);
+}
+
+/// Refused because this is the clinic's last active OWNER — removing them
+/// would leave the clinic with no one able to manage staff or membership.
+class LastOwnerException extends RepositoryException {
+  const LastOwnerException([Object? cause]) : super('last_owner_protected', cause);
+}

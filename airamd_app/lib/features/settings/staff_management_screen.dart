@@ -278,6 +278,19 @@ class StaffManagementScreen extends ConsumerWidget {
                             contentPadding: EdgeInsets.zero,
                           ),
                         ),
+                        const SizedBox(height: 4),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: () => _confirmDelete(context, ref, ctx, existing),
+                            icon: const Icon(Icons.delete_outline_rounded, size: 16, color: AiraColors.terra),
+                            label: Text(
+                              context.l10n.deleteStaffAction,
+                              style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600, color: AiraColors.terra),
+                            ),
+                            style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32)),
+                          ),
+                        ),
                       ],
                     ],
                   ),
@@ -447,6 +460,72 @@ class StaffManagementScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// Confirm, then permanently delete a staff member.
+  ///
+  /// `editCtx` is the Add/Edit dialog's own context — closed on success so
+  /// the caller isn't left editing a row that no longer exists. On failure
+  /// the edit dialog stays open: [StaffHasHistoryException] and
+  /// [LastOwnerException] are both "this staff member cannot be deleted at
+  /// all", not "try again", so the owner needs to see the reason and pick a
+  /// different action (deactivate) without losing their place.
+  static Future<void> _confirmDelete(
+    BuildContext context,
+    WidgetRef ref,
+    BuildContext editCtx,
+    Staff staff,
+  ) async {
+    final l = context.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          l.deleteStaffConfirmTitle,
+          style: GoogleFonts.playfairDisplay(fontSize: 18, fontWeight: FontWeight.w700, color: AiraColors.charcoal),
+        ),
+        content: Text(
+          l.deleteStaffConfirmBody(staff.fullName),
+          style: GoogleFonts.plusJakartaSans(fontSize: 14, color: AiraColors.muted, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dCtx, false),
+            child: Text(l.cancel, style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600, color: AiraColors.muted)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dCtx, true),
+            child: Text(l.deleteStaffAction, style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, color: AiraColors.terra)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    final repo = ref.read(staffRepoProvider);
+    try {
+      await repo.deleteStaff(staff.id);
+      ref.invalidate(_staffListProvider);
+      if (editCtx.mounted) Navigator.pop(editCtx);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l.deleteStaffSuccess), backgroundColor: AiraColors.sage),
+        );
+      }
+    } catch (e) {
+      if (!context.mounted) return;
+      final message = switch (e) {
+        StaffHasHistoryException() => l.deleteStaffHasHistory,
+        LastOwnerException() => l.deleteStaffLastOwner,
+        ForbiddenException() => l.deleteStaffForbidden,
+        _ => l.saveFailed('$e'),
+      };
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: AiraColors.terra),
+      );
+    }
   }
 
   static String _roleLabel(StaffRole role, AppL10n l) {
