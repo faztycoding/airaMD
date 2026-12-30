@@ -1,3 +1,5 @@
+import '../repositories/_helpers.dart';
+
 class DigitalNotepad {
   final String id;
   final String clinicId;
@@ -29,12 +31,8 @@ class DigitalNotepad {
         canvasData: (json['canvas_data'] as Map<String, dynamic>?) ?? {},
         imageUrl: json['image_url'] as String?,
         createdBy: json['created_by'] as String?,
-        createdAt: json['created_at'] != null
-            ? DateTime.tryParse(json['created_at'].toString())
-            : null,
-        updatedAt: json['updated_at'] != null
-            ? DateTime.tryParse(json['updated_at'].toString())
-            : null,
+        createdAt: parseServerTimestamp(json['created_at']),
+        updatedAt: parseServerTimestamp(json['updated_at']),
       );
 
   Map<String, dynamic> toInsertJson() => {

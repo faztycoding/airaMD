@@ -168,13 +168,14 @@ class _HeroAvatar extends StatelessWidget {
   }
 }
 
-class _HeroTextBlock extends StatelessWidget {
+class _HeroTextBlock extends ConsumerWidget {
   final bool isThai;
   final bool compact;
   const _HeroTextBlock({required this.isThai, required this.compact});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final staff = ref.watch(currentStaffProvider).valueOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -194,7 +195,9 @@ class _HeroTextBlock extends StatelessWidget {
           runSpacing: 4,
           children: [
             Text(
-              'Dr. Pammy',
+              staff?.fullName ?? 'airaMD',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: AiraFonts.heading(
                 fontSize: compact ? 24 : 26,
                 fontWeight: FontWeight.w700,

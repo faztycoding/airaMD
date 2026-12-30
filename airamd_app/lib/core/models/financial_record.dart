@@ -1,3 +1,4 @@
+import '../repositories/_helpers.dart';
 import 'enums.dart';
 
 class FinancialRecord {
@@ -53,9 +54,7 @@ class FinancialRecord {
         isOutstanding: json['is_outstanding'] as bool? ?? false,
         amountPaid: (json['amount_paid'] as num?)?.toDouble() ?? 0,
         createdBy: json['created_by'] as String?,
-        createdAt: json['created_at'] != null
-            ? DateTime.tryParse(json['created_at'].toString())
-            : null,
+        createdAt: parseServerTimestamp(json['created_at']),
       );
 
   Map<String, dynamic> toInsertJson() => {

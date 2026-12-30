@@ -56,6 +56,9 @@ class FinancialRepository extends BaseRepository {
   }
 
   /// Get revenue for a date range.
+  ///
+  /// [from] / [to] are sent as UTC instants: an offset-less local time would
+  /// be read by Postgres as UTC and shift the window by 7 hours.
   Future<List<FinancialRecord>> getByDateRange({
     required String clinicId,
     required DateTime from,
@@ -65,8 +68,8 @@ class FinancialRepository extends BaseRepository {
         .from(tableName)
         .select()
         .eq('clinic_id', clinicId)
-        .gte('created_at', from.toIso8601String())
-        .lte('created_at', to.toIso8601String())
+        .gte('created_at', from.toUtc().toIso8601String())
+        .lte('created_at', to.toUtc().toIso8601String())
         .order('created_at', ascending: false);
     return data.map(FinancialRecord.fromJson).toList();
   }

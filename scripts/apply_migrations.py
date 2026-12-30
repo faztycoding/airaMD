@@ -52,6 +52,8 @@ DEFAULT_FILES = [
     # Edge Function calls. Its post-check refuses to install if 030's
     # last-owner delete guard is missing.
     SUPA / "migrations" / "036_staff_delete_support.sql",
+    # 037 makes get_today_revenue() cut the day at Thai midnight, not UTC.
+    SUPA / "migrations" / "037_today_revenue_local_day.sql",
 ]
 VERIFY_FILE = SUPA / "verify_030.sql"
 

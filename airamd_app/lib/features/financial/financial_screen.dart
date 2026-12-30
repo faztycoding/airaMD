@@ -442,7 +442,7 @@ class _SummaryCards extends ConsumerWidget {
               loading: () => '-',
               error: (e, s) => '!',
               data: (records) {
-                final total = records.fold<double>(0, (sum, r) => sum + r.amount);
+                final total = records.fold<double>(0, (sum, r) => sum + r.outstandingRemaining);
                 return '฿${NumberFormat('#,##0').format(total)}';
               },
             ),

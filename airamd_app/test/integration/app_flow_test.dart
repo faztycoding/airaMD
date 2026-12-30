@@ -191,6 +191,25 @@ void main() {
       expect(find.text('42'), findsWidgets); // totalPatients
     });
 
+    testWidgets('should greet the signed-in staff member by name',
+        (tester) async {
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(buildTestApp(
+        overrides: [
+          currentStaffProvider.overrideWith(
+            (ref) => Future.value(TestFixtures.receptionistStaff()),
+          ),
+        ],
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nong Fah'), findsOneWidget);
+    });
+
     testWidgets('should show bottom nav with 4 tabs', (tester) async {
       tester.view.physicalSize = const Size(1200, 2400);
       tester.view.devicePixelRatio = 1.0;

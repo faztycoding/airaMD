@@ -39,3 +39,19 @@ double? numFromJson(dynamic value) {
   if (value is String) return double.tryParse(value);
   return null;
 }
+
+/// Parse a Postgres `TIMESTAMPTZ` value into **device-local** time.
+///
+/// PostgREST returns these with a UTC offset, so a bare `DateTime.parse`
+/// yields a UTC `DateTime` — formatting it, or comparing its year/month/day
+/// with `DateTime.now()`, is then 7 hours off in Thailand.
+///
+/// Only for server-generated instants (`created_at DEFAULT now()` and the
+/// like). Do not use it for `DATE` columns, nor for the columns the app
+/// itself writes as offset-less local time (`treatment_records.date`,
+/// `consent_forms.signed_at`, `message_logs.sent_at`): those already read
+/// back as the wall-clock time that was entered.
+DateTime? parseServerTimestamp(dynamic value) {
+  if (value == null) return null;
+  return DateTime.tryParse(value.toString())?.toLocal();
+}

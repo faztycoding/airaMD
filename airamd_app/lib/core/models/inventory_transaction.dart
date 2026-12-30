@@ -1,3 +1,4 @@
+import '../repositories/_helpers.dart';
 import 'enums.dart';
 
 class InventoryTransaction {
@@ -48,9 +49,7 @@ class InventoryTransaction {
             : null,
         notes: json['notes'] as String?,
         createdBy: json['created_by'] as String?,
-        createdAt: json['created_at'] != null
-            ? DateTime.tryParse(json['created_at'].toString())
-            : null,
+        createdAt: parseServerTimestamp(json['created_at']),
       );
 
   Map<String, dynamic> toInsertJson() => {

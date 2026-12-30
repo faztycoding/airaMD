@@ -469,7 +469,7 @@ class _AuditLogScreenState extends ConsumerState<AuditLogScreen> {
     final buffer = StringBuffer();
     buffer.writeln('Timestamp,Action,Entity Type,Entity ID,User ID,Old Data,New Data');
     for (final log in logs) {
-      final ts = log.timestamp?.toIso8601String() ?? '';
+      final ts = log.timestamp?.toUtc().toIso8601String() ?? '';
       final oldJson = log.oldData != null ? '"${jsonEncode(log.oldData).replaceAll('"', '""')}"' : '';
       final newJson = log.newData != null ? '"${jsonEncode(log.newData).replaceAll('"', '""')}"' : '';
       buffer.writeln('$ts,${log.action},${log.entityType ?? ''},${log.entityId ?? ''},${log.userId ?? ''},$oldJson,$newJson');

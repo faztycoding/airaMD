@@ -208,13 +208,20 @@ class StaffRepository extends BaseRepository {
     };
   }
 
-  /// Get doctors only.
+  /// Get active staff who can be the treating doctor: DOCTOR and OWNER.
+  ///
+  /// The OWNER is a clinical role here too (license number required, can
+  /// write treatment records), so leaving them out makes a record they
+  /// treated show an empty doctor field when it is edited.
   Future<List<Staff>> getDoctors(String clinicId) async {
     final data = await client
         .from(tableName)
         .select()
         .eq('clinic_id', clinicId)
-        .eq('role', StaffRole.doctor.dbValue)
+        .inFilter('role', [
+          StaffRole.doctor.dbValue,
+          StaffRole.owner.dbValue,
+        ])
         .eq('is_active', true)
         .order('full_name', ascending: true);
     return data.map(Staff.fromJson).toList();

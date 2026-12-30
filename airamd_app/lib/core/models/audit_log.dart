@@ -1,3 +1,5 @@
+import '../repositories/_helpers.dart';
+
 class AuditLog {
   final String id;
   final String clinicId;
@@ -33,9 +35,7 @@ class AuditLog {
         oldData: json['old_data'] as Map<String, dynamic>?,
         newData: json['new_data'] as Map<String, dynamic>?,
         ipAddress: json['ip_address'] as String?,
-        timestamp: json['timestamp'] != null
-            ? DateTime.tryParse(json['timestamp'].toString())
-            : null,
+        timestamp: parseServerTimestamp(json['timestamp']),
       );
 
   Map<String, dynamic> toInsertJson() => {

@@ -1,3 +1,4 @@
+import '../repositories/_helpers.dart';
 import 'enums.dart';
 
 class FaceDiagram {
@@ -32,9 +33,7 @@ class FaceDiagram {
         viewType: DiagramView.fromDb(json['view_type'] as String?),
         strokesData: (json['strokes_data'] as List<dynamic>?) ?? [],
         markersData: (json['markers_data'] as List<dynamic>?) ?? [],
-        createdAt: json['created_at'] != null
-            ? DateTime.tryParse(json['created_at'].toString())
-            : null,
+        createdAt: parseServerTimestamp(json['created_at']),
       );
 
   Map<String, dynamic> toInsertJson() => {

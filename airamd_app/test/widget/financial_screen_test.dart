@@ -68,4 +68,40 @@ void main() {
     expect(createdRecords, isEmpty);
     expect(find.text('จำนวนเงินต้องเป็นตัวเลขที่ถูกต้อง'), findsOneWidget);
   });
+
+  testWidgets('Outstanding total deducts what has already been paid', (
+    tester,
+  ) async {
+    FinancialRecord charge(String id, double amount, double paid) =>
+        FinancialRecord(
+          id: id,
+          clinicId: TestFixtures.clinicId,
+          patientId: TestFixtures.patientId,
+          type: FinancialType.charge,
+          amount: amount,
+          amountPaid: paid,
+          isOutstanding: true,
+        );
+
+    await tester.pumpWidget(
+      testApp(
+        const FinancialScreen(),
+        overrides: [
+          canAccessFinancialDataProvider.overrideWithValue(true),
+          currentClinicIdProvider.overrideWithValue(TestFixtures.clinicId),
+          todayRevenueAmountProvider.overrideWith((ref) => Future.value(0)),
+          outstandingRecordsProvider.overrideWith((ref) => Future.value([
+                charge('a', 12000, 5000),
+                charge('b', 8000, 0),
+              ])),
+          financialListProvider.overrideWith((ref) => Future.value(<FinancialRecord>[])),
+          patientListProvider.overrideWith(() => _MockPatientListNotifier()),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('฿15,000'), findsOneWidget);
+    expect(find.text('฿20,000'), findsNothing);
+  });
 }
